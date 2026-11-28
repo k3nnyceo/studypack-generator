@@ -1,8 +1,9 @@
-import { ArrowRight, CalendarClock, Flame, Headphones, Layers, Pause, Play, Plus, Square, Timer, Trophy } from 'lucide-react'
+import { ArrowRight, CalendarClock, Flame, Headphones, Layers, Pause, Play, Plus, Share2, Square, Timer, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { examLabel } from '../lib/examPlan.js'
 import { clock, FINISH_BONUS, GOALS, LENGTHS } from '../lib/focus.js'
 import { SOUNDS } from '../lib/studySound.js'
+import ShareMenu from './ShareMenu.jsx'
 import { Button, Eyebrow } from './ui.jsx'
 
 // The daily dashboard: today's focus minutes against the goal, the streak,
@@ -13,8 +14,9 @@ import { Button, Eyebrow } from './ui.jsx'
 // countdown and daily plan (ExamPlan.jsx); with exams added, it lists the due
 // cards itself, so the separate list is left out (`hasExams`). `reminders` is
 // the daily reminders switch (Reminders.jsx), for signed-in students. `sound`
-// is the focus timer's background sound (src/lib/studySound.js).
-export default function Today({ focus, streak, entries, openTopic, onOpenPack, onNewPack, due, onReviewDue, announcement, plan, hasExams, reminders, signedIn, sound }) {
+// is the focus timer's background sound (src/lib/studySound.js). `shareStreak`
+// ({ text, url }) offers posting the streak, from 2 days on.
+export default function Today({ focus, streak, entries, openTopic, onOpenPack, onNewPack, due, onReviewDue, announcement, plan, hasExams, reminders, signedIn, sound, shareStreak }) {
   const pct = Math.min(1, focus.todayMinutes / focus.goal)
   const reached = focus.todayMinutes >= focus.goal
   const date = new Date(focus.now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -56,6 +58,7 @@ export default function Today({ focus, streak, entries, openTopic, onOpenPack, o
               {focus.xp} XP · every focused minute earns 1 XP, and finishing a session earns {FINISH_BONUS} more.
             </p>
           </div>
+          {shareStreak && <ShareStreak share={shareStreak} count={streak.count} />}
           <label className="mt-4 flex items-center gap-2 self-start text-sm text-stone-600">
             Daily goal
             <select
@@ -388,6 +391,26 @@ function SoundPicker({ sound, className = '' }) {
             className="flex-1 accent-brand-600"
           />
         </label>
+      )}
+    </div>
+  )
+}
+
+// "Share your streak": the X, WhatsApp and share buttons, opened on a tap.
+function ShareStreak({ share, count }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-4 w-full rounded-xl bg-orange-50 p-3 ring-1 ring-orange-200">
+      {open ? (
+        <>
+          <p className="mb-2 text-sm font-semibold text-orange-700">Show off your {count}-day streak</p>
+          <ShareMenu text={share.text} url={share.url} size="sm" />
+        </>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-center gap-2 text-sm font-semibold text-orange-700">
+          <Share2 className="size-4" aria-hidden />
+          Share your {count}-day streak
+        </button>
       )}
     </div>
   )

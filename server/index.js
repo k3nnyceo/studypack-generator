@@ -60,7 +60,7 @@ const server = http.createServer(async (req, res) => {
     } else if (pathname === '/api/transcribe') {
       const body = await readJson(req, res)
       if (body !== undefined) await handleTranscribeRequest(req, res, body)
-    } else if (pathname === '/api/pack-page' || (pathname === '/' && req.method === 'GET' && new URL(req.url, 'http://localhost').searchParams.has('pack'))) {
+    } else if (pathname === '/api/pack-page' || (pathname === '/' && req.method === 'GET' && ['pack', 'streak'].some((p) => new URL(req.url, 'http://localhost').searchParams.has(p)))) {
       // Shared pack links and their pictures: on Vercel, middleware.js sends
       // pack links to api/pack-page.js.
       const wantsImage = new URL(req.url, 'http://localhost').searchParams.has('image')

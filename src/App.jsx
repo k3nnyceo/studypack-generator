@@ -33,7 +33,7 @@ import { AI_GENERATION_ENABLED, SIGN_IN_ENABLED } from './config.js'
 import { useAuth } from './lib/auth.js'
 import { takePaymentReturn, useBilling } from './lib/billing.js'
 import { captureReferral } from './lib/referral.js'
-import { packLabel, shareUrl, takePackParam, useInviteCode } from './lib/shareLinks.js'
+import { packLabel, shareUrl, streakMessage, streakUrl, takePackParam, useInviteCode } from './lib/shareLinks.js'
 import { fetchShared, listShared, removeShared, sharePack } from './lib/shared.js'
 import { buildFlashcards } from './lib/flashcards.js'
 import { generateStudyGuide, getPendingJobs, resumePendingJob } from './lib/generateStudyGuide.js'
@@ -813,6 +813,19 @@ export default function App() {
               hasExams={exams.length > 0}
               signedIn={Boolean(auth.user)}
               sound={studySound}
+              shareStreak={
+                streak.count >= 2
+                  ? {
+                      text: streakMessage({ streak: streak.count, level: focus.level.level }),
+                      url: streakUrl({
+                        streak: streak.count,
+                        level: focus.level.level,
+                        hours: Object.values(focus.days).reduce((n, m) => n + m, 0) / 60,
+                        ref: inviteCode ?? 'share-streak',
+                      }),
+                    }
+                  : null
+              }
               reminders={
                 auth.user ? (
                   <>

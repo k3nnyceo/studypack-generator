@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { handleOgImage, handlePackPage, withPackPreview } from './packPage.js'
+import { handleOgImage, handlePackPage, withPackPreview, withStreakPreview } from './packPage.js'
 import { memoryStore } from './usageLimits.js'
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
@@ -71,4 +71,22 @@ test('the picture is drawn for a known pack; an unknown one gets the site pictur
   await handleOgImage(req('/api/pack-page?image=1&pack=nope'), unknown, { store: memoryStore() })
   assert.equal(unknown.status, 302)
   assert.equal(unknown.headers.Location, '/og-image.jpg')
+})
+
+test('a shared streak gets its own preview and picture; nonsense numbers are ignored', async () => {
+  const out = withStreakPreview(html, { streak: 6, level: 5, hours: 12 }, origin)
+  assert.match(out, /<title>6 days in a row studying on StudyPack \| StudyPack<\/title>/)
+  assert.match(out, /og:image" content="https:\/\/studypack-generator.vercel.app\/api\/pack-page\?image=1&amp;streak=6&amp;level=5&amp;h=12"/)
+
+  const drawn = fakeRes()
+  let drew
+  await handleOgImage(req('/api/pack-page?image=1&streak=6&level=5&h=12'), drawn, {
+    store: memoryStore(),
+    renderStreak: (s) => ((drew = s), new Response(new Uint8Array([137, 80, 78, 71]))),
+  })
+  assert.equal(drawn.status, 200)
+  assert.deepEqual(drew, { streak: 6, level: 5, hours: 12 })
+  const fake = fakeRes()
+  await handleOgImage(req('/api/pack-page?image=1&streak=99999999&level=5'), fake, { store: memoryStore() })
+  assert.equal(fake.status, 302, 'not a real streak: the site picture')
 })

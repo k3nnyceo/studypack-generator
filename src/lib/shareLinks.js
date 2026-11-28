@@ -16,6 +16,33 @@ export function shareUrl({ origin = window.location.origin, packId = null, ref =
   return url.href
 }
 
+// A streak to show off (the Today screen): the home page with the streak,
+// level and hours in the link, so its preview on X and WhatsApp is a picture
+// of them (server/packPage.js, server/shareCard.js). Nothing personal in it.
+export function streakUrl({ origin = window.location.origin, streak, level, hours = 0, ref = null }) {
+  const url = new URL('/', origin)
+  url.searchParams.set('streak', String(streak))
+  url.searchParams.set('level', String(level))
+  if (hours > 0) url.searchParams.set('h', String(Math.floor(hours)))
+  if (ref) url.searchParams.set('ref', ref)
+  return url.href
+}
+
+export const streakMessage = ({ streak, level }) =>
+  `${streak} days in a row studying on StudyPack 🔥${level > 1 ? ` Level ${level} so far.` : ''} It turns my lecture notes into study guides, flashcards and quizzes:`
+
+// The streak in a shared link, checked: { streak, level, hours } or null.
+export function readStreakParams(params) {
+  const int = (name, max) => {
+    const value = Number(params.get(name))
+    return Number.isInteger(value) && value >= 0 && value <= max ? value : null
+  }
+  const streak = int('streak', 3650)
+  const level = int('level', 999)
+  if (!streak || !level) return null
+  return { streak, level, hours: int('h', 99999) ?? 0 }
+}
+
 // X's "compose a post" page with the text and link filled in. Spaces are
 // %20, not "+", which WhatsApp would show as plus signs.
 export const xShareUrl = (text, url) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`

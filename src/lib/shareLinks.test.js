@@ -2,7 +2,7 @@
 // Share links and messages for X and WhatsApp (src/lib/shareLinks.js).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { packLabel, packMessage, scoreMessage, shareUrl, takePackParam, whatsappShareUrl, xShareUrl } from './shareLinks.js'
+import { packLabel, packMessage, readStreakParams, scoreMessage, shareUrl, streakUrl, takePackParam, whatsappShareUrl, xShareUrl } from './shareLinks.js'
 
 const origin = 'https://studypack-generator.vercel.app'
 const id = '1a2b3c4d-1a2b-1a2b-1a2b-1a2b3c4d5e6f'
@@ -54,4 +54,12 @@ test('a ?pack= link is read once and removed from the address', () => {
   window.location.href = `${origin}/`
   assert.equal(takePackParam(), null)
   delete globalThis.window
+})
+
+test('a streak link carries the numbers and the invite code, and is read back safely', () => {
+  const url = streakUrl({ origin: 'https://x.test', streak: 6, level: 5, hours: 12.7, ref: 'i-abc' })
+  assert.equal(url, 'https://x.test/?streak=6&level=5&h=12&ref=i-abc')
+  assert.deepEqual(readStreakParams(new URL(url).searchParams), { streak: 6, level: 5, hours: 12 })
+  assert.equal(readStreakParams(new URLSearchParams('streak=abc&level=2')), null)
+  assert.equal(readStreakParams(new URLSearchParams('streak=0&level=2')), null)
 })

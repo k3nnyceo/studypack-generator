@@ -13,9 +13,9 @@
 import { readFile } from 'node:fs/promises'
 import { siteUrl } from './billing.js'
 import { sendJson } from './http.js'
-import { packCardImage } from './shareCard.js'
+import { packCardImage, streakCardImage } from './shareCard.js'
 import { packSummary } from './shared.js'
-import { packLabel } from '../src/lib/shareLinks.js'
+import { packLabel, readStreakParams } from '../src/lib/shareLinks.js'
 
 const escapeAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
@@ -61,6 +61,29 @@ export function withPackPreview(html, pack, origin) {
 }
 
 const packIdOf = (req) => new URL(req.url, 'http://localhost').searchParams.get('pack')
+const streakOf = (req) => readStreakParams(new URL(req.url, 'http://localhost').searchParams)
+
+// The page with a shared streak's preview tags (/?streak=&level=&h=).
+export function withStreakPreview(html, s, origin) {
+  const title = `${s.streak} days in a row studying on StudyPack | StudyPack`
+  const description = 'StudyPack turns lecture notes into study guides, flashcards and quizzes, and keeps you studying every day. Free to try.'
+  const query = `streak=${s.streak}&level=${s.level}${s.hours ? `&h=${s.hours}` : ''}`
+  const image = `${origin}/api/pack-page?image=1&${query}`
+  const set = (pattern, value) => {
+    html = html.replace(pattern, (_m, start, end) => `${start}${escapeAttr(value)}${end}`)
+  }
+  html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttr(title)}</title>`)
+  set(/(<meta name="description" content=")[^"]*(")/, description)
+  set(/(<meta property="og:title" content=")[^"]*(")/, title)
+  set(/(<meta property="og:description" content=")[^"]*(")/, description)
+  set(/(<meta property="og:url" content=")[^"]*(")/, `${origin}/?${query}`)
+  set(/(<meta property="og:image" content=")[^"]*(")/, image)
+  set(/(<meta property="og:image:alt" content=")[^"]*(")/, `A ${s.streak}-day study streak on StudyPack, level ${s.level}`)
+  set(/(<meta name="twitter:title" content=")[^"]*(")/, title)
+  set(/(<meta name="twitter:description" content=")[^"]*(")/, description)
+  set(/(<meta name="twitter:image" content=")[^"]*(")/, image)
+  return html
+}
 
 export async function handlePackPage(req, res, { store, env = process.env, load = loadIndexHtml } = {}) {
   const origin = siteUrl(req, env)
@@ -73,19 +96,26 @@ export async function handlePackPage(req, res, { store, env = process.env, load 
     res.writeHead(302, { Location: `/#/explore` })
     return res.end()
   }
-  const pack = await packSummary(store, packIdOf(req)).catch(() => null)
+  const streak = streakOf(req)
+  const pack = streak ? null : await packSummary(store, packIdOf(req)).catch(() => null)
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=600' })
-  res.end(pack ? withPackPreview(html, pack, origin) : html)
+  res.end(streak ? withStreakPreview(html, streak, origin) : pack ? withPackPreview(html, pack, origin) : html)
 }
 
-export async function handleOgImage(req, res, { store, render = packCardImage } = {}) {
+export async function handleOgImage(req, res, { store, render = packCardImage, renderStreak = streakCardImage } = {}) {
+  const streak = streakOf(req)
+  if (streak) return sendPng(res, () => renderStreak(streak))
   const pack = await packSummary(store, packIdOf(req)).catch(() => null)
   if (!pack) {
     res.writeHead(302, { Location: '/og-image.jpg' })
     return res.end()
   }
+  return sendPng(res, () => render(pack))
+}
+
+async function sendPng(res, draw) {
   try {
-    const png = Buffer.from(await render(pack).arrayBuffer())
+    const png = Buffer.from(await draw().arrayBuffer())
     res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length, 'Cache-Control': 'public, max-age=86400, s-maxage=86400' })
     res.end(png)
   } catch (err) {

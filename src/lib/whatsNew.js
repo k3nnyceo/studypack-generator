@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-11-share-streak',
+    title: 'Show off your study streak',
+    body: 'From a 2-day streak, share it on X or WhatsApp from Today. Friends who join through your link earn you free days.',
+    cta: { label: 'Open Today', view: 'today' },
+  },
+  {
     id: '2026-11-study-sound',
     title: 'Rain, waves or brown noise while you focus',
     body: 'Pick a background sound in the focus timer on Today. It plays while your session runs, on every screen.',

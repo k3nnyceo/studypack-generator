@@ -65,3 +65,36 @@ export function packCardElement(pack) {
 }
 
 export const packCardImage = (pack) => new ImageResponse(packCardElement(pack), { width: 1200, height: 630, fonts: CARD_FONTS })
+
+// A shared streak ({ streak, level, hours }, src/lib/shareLinks.js streakUrl).
+export function streakCardElement({ streak, level, hours }) {
+  const pill = (text) => h('div', { padding: '12px 26px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 32, fontWeight: 700 }, text)
+  return h(
+    'div',
+    {
+      width: '100%',
+      height: '100%',
+      flexDirection: 'column',
+      justifyContent: 'space-between',
+      padding: '64px 72px',
+      background: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 38%, #6231c4 100%)',
+      color: '#ffffff',
+      fontFamily: 'Jakarta',
+    },
+    h('div', { alignItems: 'center', gap: 20 }, img(icon, { width: 72, height: 72, borderRadius: 18 }), h('div', { fontSize: 36, fontWeight: 800 }, 'StudyPack')),
+    h(
+      'div',
+      { flexDirection: 'column', gap: 6 },
+      h('div', { fontSize: 176, fontWeight: 800, lineHeight: 1, letterSpacing: -4 }, `${streak} day${streak === 1 ? '' : 's'}`),
+      h('div', { fontSize: 52, fontWeight: 700, color: 'rgba(255,255,255,0.94)' }, 'in a row of studying'),
+    ),
+    h(
+      'div',
+      { alignItems: 'center', justifyContent: 'space-between' },
+      h('div', { gap: 16 }, pill(`Level ${level}`), hours > 0 ? pill(`${hours} hour${hours === 1 ? '' : 's'} focused`) : null),
+      h('div', { fontSize: 28, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }, 'studypack-generator.vercel.app'),
+    ),
+  )
+}
+
+export const streakCardImage = (s) => new ImageResponse(streakCardElement(s), { width: 1200, height: 630, fonts: CARD_FONTS })
