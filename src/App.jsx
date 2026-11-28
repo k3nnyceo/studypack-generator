@@ -62,6 +62,8 @@ import { MessageCircleQuestion, WifiOff } from 'lucide-react'
 const SourceSheet = lazy(() => import('./components/source/SourceSheet.jsx'))
 // "Ask about this pack" loads the first time it's opened.
 const AskPanel = lazy(() => import('./components/AskPanel.jsx'))
+// "Solve past questions" loads the first time it's opened.
+const PastQuestions = lazy(() => import('./components/PastQuestions.jsx'))
 
 // How many parts of a long lecture are written at the same time when they're
 // all made at once. Each part is several Claude calls, so more would risk
@@ -86,7 +88,7 @@ const linkedPack = takePackParam()
 // so the browser's Back and Forward buttons (and Android's back gesture) move
 // between screens. Study screens need a pack in memory, so after a reload
 // they fall back to the home page.
-const VIEWS = ['home', 'today', 'library', 'explore', 'plans', 'stats', 'notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress']
+const VIEWS = ['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve', 'notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress']
 const NEEDS_PACK = ['notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress']
 const viewFromUrl = () => {
   const view = window.location.hash.replace(/^#\/?/, '')
@@ -855,6 +857,7 @@ export default function App() {
               onFile={handleFile}
               onTrySample={loadSample}
               onBrowseShared={() => navigate('explore')}
+              onSolve={AI_GENERATION_ENABLED ? () => navigate('solve') : undefined}
               onPaste={() => {
                 showScan(null)
                 setPasting(true)
@@ -942,6 +945,22 @@ export default function App() {
 
           {view === 'stats' && auth.user?.isAdmin && <ReferralStats />}
 
+          {view === 'solve' && (
+            <LoadBoundary onClose={() => navigate('home')}>
+              <Suspense fallback={null}>
+                <PastQuestions
+                  signedIn={Boolean(auth.user)}
+                  authReady={auth.ready}
+                  online={online}
+                  entries={library.entries}
+                  canUpgrade={Boolean(billing.billing?.paymentsEnabled) && billing.billing?.plan !== 'max'}
+                  onOpenPlans={() => navigate('plans')}
+                  onOpenPack={openFromLibrary}
+                />
+              </Suspense>
+            </LoadBoundary>
+          )}
+
           {view === 'library' && (
             <Library
               entries={library.entries}
@@ -958,6 +977,7 @@ export default function App() {
               onShare={shareToLibrary}
               streak={streak}
               onAsk={AI_GENERATION_ENABLED ? () => setLibraryAskOpen(true) : undefined}
+              onSolve={AI_GENERATION_ENABLED ? () => navigate('solve') : undefined}
             />
           )}
 

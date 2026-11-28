@@ -1,4 +1,4 @@
-import { BookMarked, Check, MessageCircleQuestion, Cloud, CloudAlert, Flame, FolderOpen, Layers, Library as LibraryIcon, LibraryBig, ListChecks, Loader2, Plus, Share2, Trash2 } from 'lucide-react'
+import { BookMarked, Check, FileQuestion, MessageCircleQuestion, Cloud, CloudAlert, Flame, FolderOpen, Layers, Library as LibraryIcon, LibraryBig, ListChecks, Loader2, Plus, Share2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { buildFlashcards } from '../lib/flashcards.js'
 import { groupByCourse } from '../lib/library.js'
@@ -24,6 +24,7 @@ export default function Library({
   onShare,
   streak,
   onAsk,
+  onSolve,
 }) {
   const groups = groupByCourse(entries)
   const grouped = groups.length > 1
@@ -51,6 +52,11 @@ export default function Library({
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          {onSolve && (
+            <Button icon={FileQuestion} onClick={onSolve}>
+              Past questions
+            </Button>
+          )}
           {onAsk && entries.length > 0 && (
             <Button icon={MessageCircleQuestion} onClick={onAsk}>
               Ask Neo

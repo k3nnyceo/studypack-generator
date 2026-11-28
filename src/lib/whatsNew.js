@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-11-past-questions',
+    title: 'Neo solves past questions',
+    body: 'Snap or upload a past exam paper and Neo solves every question step by step, then shows which of your packs to revise each topic from.',
+    cta: { label: 'Solve a paper', view: 'solve' },
+  },
+  {
     id: '2026-11-reminders',
     title: 'Daily reminders and a weekly progress email',
     body: 'Turn them on at the bottom of Today: one evening nudge about cards due, exams and your streak, and your week in an email every Sunday.',

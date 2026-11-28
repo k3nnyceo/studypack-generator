@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, ClipboardType, LibraryBig, MonitorPlay, Layers, ListChecks, Loader2, Lock, Sparkles, TriangleAlert, Upload, X } from 'lucide-react'
+import { ArrowRight, BookOpen, ClipboardType, FileQuestion, LibraryBig, MonitorPlay, Layers, ListChecks, Loader2, Lock, Sparkles, TriangleAlert, Upload, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { PackCard } from './Library.jsx'
 import { InstallCard } from './InstallApp.jsx'
@@ -47,6 +47,7 @@ export default function Landing({
   onFile,
   onTrySample,
   onBrowseShared,
+  onSolve,
   onPaste,
   onYoutube,
   panel,
@@ -112,6 +113,11 @@ export default function Landing({
           <Button variant="ghost" icon={LibraryBig} onClick={onBrowseShared} disabled={status === 'parsing'}>
             Browse ready-made packs
           </Button>
+          {onSolve && (
+            <Button variant="ghost" icon={FileQuestion} onClick={onSolve} disabled={status === 'parsing'}>
+              Solve past questions
+            </Button>
+          )}
           <Button variant="ghost" icon={MonitorPlay} onClick={onYoutube} disabled={status === 'parsing'}>
             YouTube link
           </Button>

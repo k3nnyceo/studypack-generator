@@ -4,6 +4,7 @@ import { askAboutPack } from '../lib/ask.js'
 import { buildAskContext, buildLibraryContext, withPackNames } from '../lib/askContext.js'
 import { formatResetTime } from '../lib/billing.js'
 import { unitOf } from '../lib/sourceRefs.js'
+import NeoAvatar from './NeoAvatar.jsx'
 import SignIn from './SignIn.jsx'
 import { Rich } from './source/Blocks.jsx'
 import { Button } from './ui.jsx'
@@ -276,17 +277,6 @@ function Thinking() {
   )
 }
 
-// Neo's face: a small violet badge with an N.
-export function NeoAvatar({ className = '' }) {
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-700 font-extrabold text-white shadow-sm ${className}`}
-      aria-hidden
-    >
-      N
-    </span>
-  )
-}
 
 // An answer: "#" headings, "- " and "1." lists, paragraphs, **bold**, $maths$,
 // and [[Page 4]] citations as chips that open the page in the viewer. Lines

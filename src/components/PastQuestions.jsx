@@ -1,0 +1,306 @@
+import { ArrowLeft, BookMarked, Camera, CheckCircle2, FileQuestion, Lightbulb, Loader2, Sparkles, Trash2, Upload } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { formatResetTime } from '../lib/billing.js'
+import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, waitForSolve } from '../lib/pastQuestions.js'
+import NeoAvatar from './NeoAvatar.jsx'
+import SignIn from './SignIn.jsx'
+import { Rich } from './source/Blocks.jsx'
+import { Badge, Button, Eyebrow } from './ui.jsx'
+
+const savedDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
+// "Solve past questions" (src/lib/pastQuestions.js): upload a past exam paper,
+// Neo solves every question with working, and solved papers stay on this
+// device. `entries` (the library) suggest a pack to revise each topic from.
+export default function PastQuestions({ signedIn, authReady, online, entries, canUpgrade, onOpenPlans, onOpenPack }) {
+  const [papers, setPapers] = useState(readSolved)
+  const [openId, setOpenId] = useState(null)
+  // A paper still being solved from before (a reload, or the screen left)
+  // shows as being solved straight away, and is waited for below.
+  const [resume] = useState(pendingSolve)
+  // null | { stage: 'pages' | 'solving', done?, total?, pages?, started }
+  const [status, setStatus] = useState(() => (resume ? { stage: 'solving', pages: resume.pages, started: resume.startedAt } : null))
+  const [error, setError] = useState(null)
+  const abort = useRef(null)
+  const input = useRef(null)
+
+  // Runs `work` (preparing and/or waiting), then opens the solved paper.
+  async function finish(work) {
+    setError(null)
+    abort.current = new AbortController()
+    const { signal } = abort.current
+    try {
+      const paper = await work(signal)
+      const next = saveSolved(paper)
+      setPapers(next)
+      setOpenId(next[0].id)
+    } catch (err) {
+      if (err.name !== 'AbortError') setError({ message: err.message, reason: err.reason, resetsAt: err.resetsAt })
+    } finally {
+      if (signal.reason !== 'leaving') {
+        setStatus(null)
+        abort.current = null
+      }
+      if (input.current) input.current.value = ''
+    }
+  }
+
+  function solve(files) {
+    if (!files?.length) return
+    const started = Date.now()
+    setStatus({ stage: 'pages', done: 0, total: 0, started })
+    finish(async (signal) => {
+      const { fileName, images } = await paperPages(files, { onProgress: ({ done, total }) => setStatus({ stage: 'pages', done, total, started }) })
+      setStatus({ stage: 'solving', pages: images.length, started })
+      return solvePaper({ fileName, images, signal })
+    })
+  }
+
+  const finishRef = useRef(finish)
+  useEffect(() => {
+    if (resume) finishRef.current((signal) => waitForSolve(resume, { signal }))
+    // Leaving the screen only stops waiting; the paper is picked up next time.
+    return () => abort.current?.abort('leaving')
+  }, [resume])
+
+  const open = papers.find((p) => p.id === openId)
+  if (open) {
+    return (
+      <Solved
+        paper={open}
+        entries={entries}
+        onOpenPack={onOpenPack}
+        onBack={() => setOpenId(null)}
+        onDelete={() => {
+          setPapers(removeSolved(open.id))
+          setOpenId(null)
+        }}
+      />
+    )
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-8">
+      <div>
+        <Eyebrow>Neo · past questions</Eyebrow>
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-stone-900">Solve past questions</h1>
+        <p className="mt-2 max-w-2xl text-stone-600">
+          Snap or upload a past exam paper. Neo solves every question step by step, the way you’d write it in the exam, and tells you which of your packs to revise
+          each topic from.
+        </p>
+      </div>
+
+      <section className="card p-6 sm:p-8" aria-label="Add a paper">
+        {status ? (
+          <Working status={status} onCancel={() => abort.current?.abort()} />
+        ) : !signedIn ? (
+          <div className="space-y-3">
+            <p className="font-semibold text-stone-900">Sign in to have Neo solve your past questions</p>
+            <div className="min-h-10">{authReady && <SignIn text="continue_with" />}</div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-4 text-center">
+            <NeoAvatar className="size-14 text-2xl" />
+            <div>
+              <p className="text-lg font-bold text-stone-900">Add the exam paper</p>
+              <p className="mt-1 text-sm text-stone-500">A PDF, or clear photos of each page (up to {MAX_PAPER_PAGES} pages).</p>
+            </div>
+            <input
+              ref={input}
+              type="file"
+              accept="application/pdf,.pdf,image/jpeg,image/png,image/webp"
+              multiple
+              className="sr-only"
+              id="paper-file"
+              onChange={(e) => solve(e.target.files)}
+              disabled={!online}
+            />
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button variant="primary" icon={Upload} onClick={() => input.current?.click()} disabled={!online}>
+                Upload the paper
+              </Button>
+              <Button icon={Camera} onClick={() => input.current?.click()} disabled={!online}>
+                Take photos
+              </Button>
+            </div>
+            {!online && <p className="text-sm text-amber-700">You’re offline. Connect to have Neo solve a paper.</p>}
+            <p className="text-xs text-stone-500">Each paper uses part of your plan’s allowance, like a study pack. Check Neo’s working against your notes.</p>
+          </div>
+        )}
+        {error && (
+          <div className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">
+            <p>
+              {error.message}
+              {error.resetsAt && ` It refills at ${formatResetTime(error.resetsAt)}.`}
+            </p>
+            {error.reason && canUpgrade && (
+              <Button size="sm" variant="primary" icon={Sparkles} onClick={onOpenPlans} className="mt-2">
+                See plans
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+
+      {papers.length > 0 && (
+        <section aria-labelledby="solved-heading" className="space-y-3">
+          <h2 id="solved-heading" className="text-lg font-bold text-stone-900">
+            Your solved papers
+          </h2>
+          <ul className="space-y-2">
+            {papers.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => setOpenId(p.id)}
+                  className="card flex w-full items-center gap-4 p-4 text-left transition hover:shadow-card-hover"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                    <FileQuestion className="size-5" strokeWidth={2.25} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-stone-900">{p.title}</span>
+                    <span className="block truncate text-sm text-stone-500">
+                      {[p.course, `${p.questions.length} question${p.questions.length === 1 ? '' : 's'}`, savedDate.format(p.savedAt)].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function Working({ status, onCancel }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const seconds = Math.max(0, Math.round((now - status.started) / 1000))
+  return (
+    <div className="flex flex-col items-center gap-4 py-4 text-center" role="status">
+      <div className="relative">
+        <NeoAvatar className="size-14 text-2xl" />
+        <Loader2 className="absolute -right-2 -bottom-2 size-6 animate-spin rounded-full bg-white text-brand-600" aria-hidden />
+      </div>
+      <div>
+        <p className="text-lg font-bold text-stone-900">
+          {status.stage === 'pages' ? 'Preparing the pages…' : seconds < 25 ? 'Neo is reading the paper…' : 'Neo is solving each question…'}
+        </p>
+        <p className="mt-1 text-sm text-stone-500">
+          {status.stage === 'pages'
+            ? status.total
+              ? `Page ${Math.min(status.done + 1, status.total)} of ${status.total}`
+              : 'Opening the file'
+            : `${status.pages} page${status.pages === 1 ? '' : 's'} · usually 1–3 minutes · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}
+        </p>
+        <p className="mt-1 text-xs text-stone-500">You can lock your phone; come back to this screen to see the answers.</p>
+      </div>
+      <Button size="sm" variant="ghost" onClick={onCancel}>
+        Cancel
+      </Button>
+    </div>
+  )
+}
+
+function Solved({ paper, entries, onOpenPack, onBack, onDelete }) {
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={onBack}>
+          All papers
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={Trash2}
+          onClick={() => {
+            if (window.confirm('Delete these solutions from this device?')) onDelete()
+          }}
+        >
+          Delete
+        </Button>
+      </div>
+      <div>
+        <Eyebrow>{paper.course || 'Past questions'}</Eyebrow>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">{paper.title}</h1>
+        <p className="mt-1 text-sm text-stone-500">
+          {paper.questions.length} question{paper.questions.length === 1 ? '' : 's'}, solved by Neo. Try each one first, then check the working.
+        </p>
+      </div>
+      <ol className="space-y-4">
+        {paper.questions.map((q, i) => (
+          <Question key={`${q.number}-${i}`} q={q} revise={packToRevise(q, entries)} onOpenPack={onOpenPack} />
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+function Question({ q, revise, onOpenPack }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <li className="card overflow-hidden">
+      <div className="space-y-2 p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-lg bg-brand-600 px-2 py-0.5 text-sm font-bold text-white">Q{q.number}</span>
+          {q.marks && <Badge>{q.marks}</Badge>}
+          {q.topic && <Badge tone="brand">{q.topic}</Badge>}
+        </div>
+        <div className="text-[15px] leading-relaxed whitespace-pre-line text-stone-900">
+          <Rich text={q.question} />
+        </div>
+      </div>
+      {shown ? (
+        <div className="space-y-4 border-t border-stone-100 bg-stone-50/60 p-5">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-stone-500">
+            <NeoAvatar className="size-5 text-[10px]" />
+            Neo’s working
+          </p>
+          <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-stone-800">
+            {q.steps.map((step, i) => (
+              <li key={i}>
+                <Rich text={step} />
+              </li>
+            ))}
+          </ol>
+          <div className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <div>
+              <span className="font-semibold">Answer: </span>
+              <Rich text={q.answer} />
+            </div>
+          </div>
+          {q.tip && (
+            <p className="flex items-start gap-2 text-sm text-stone-600">
+              <Lightbulb className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />
+              <span>
+                <Rich text={q.tip} />
+              </span>
+            </p>
+          )}
+          {revise && (
+            <button
+              type="button"
+              onClick={() => onOpenPack(revise)}
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1.5 text-sm font-semibold text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-100"
+            >
+              <BookMarked className="size-4 shrink-0" aria-hidden />
+              <span className="truncate">Revise this: {revise.topic || revise.title}</span>
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="border-t border-stone-100 p-3">
+          <button type="button" onClick={() => setShown(true)} className="w-full rounded-xl py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
+            Show Neo’s solution
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}

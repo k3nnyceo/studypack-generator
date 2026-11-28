@@ -1,6 +1,10 @@
 // /api/study-guide, shared by the Vercel function (api/study-guide.js) and the
 // local dev server (server/index.js).
 //
+//   POST   { mode: 'solve', fileName, images }
+//                              "Solve past questions" (server/pastQuestions.js):
+//                              the paper's pages, solved by Neo; the job's
+//                              result (`guide`) is { kind: 'solutions', … }
 //   POST   { text, fileName, images? }
 //                              signed in? -> validate -> reserve the pack's
 //                              expected cost on the account's plan -> start a
@@ -23,8 +27,9 @@ import { getSessionUser } from './auth.js'
 import { getDefaults } from './billing.js'
 import { sendJson } from './http.js'
 import { jobStoreFromEnv } from './jobs.js'
-import { plansFromEnv } from './plans.js'
+import { nairaPerUsd, plansFromEnv } from './plans.js'
 import { generateStudyGuide, StudyGuideError } from './studyGuide.js'
+import { estimateSolveUsd, MAX_PAPER_PAGES, solvePastQuestions } from './pastQuestions.js'
 import { activeSubscription, getSubscription } from './subscriptions.js'
 
 export { sendJson }
@@ -56,6 +61,7 @@ export async function handleStudyGuideRequest(
     meter = getDefaults().meter,
     jobs = getDefaultJobs(),
     generate = generateStudyGuide,
+    solve = solvePastQuestions,
     enabled = aiGenerationEnabled(),
     runInBackground = waitUntil,
     getUser = getSessionUser,
@@ -71,6 +77,7 @@ export async function handleStudyGuideRequest(
 
   const user = await getUser(req)
   if (!user) return sendJson(res, 401, { error: 'Sign in with Google to generate a study pack.' })
+  if (body?.mode === 'solve') return startSolve(res, user, body, { store, meter, jobs, solve, runInBackground })
 
   const text = typeof body?.text === 'string' ? body.text.trim() : ''
   const fileName = typeof body?.fileName === 'string' ? body.fileName.slice(0, 200) : ''
@@ -106,6 +113,43 @@ export async function handleStudyGuideRequest(
   const pictures = images.slice(0, slot.pictures ?? 0).sort((a, b) => a.ref - b.ref)
   if (pictures.length < images.length) console.log(`[study-guide] ${images.length - pictures.length} of ${images.length} diagram pages left out (plan or allowance)`)
   runInBackground(runJob({ jobId, startedAt, owner: user.id, text, fileName, images: pictures, slot, jobs, generate, theory: plan.theory, fast: plan.fastModel }))
+  sendJson(res, 202, { jobId })
+}
+
+// "Solve past questions": the paper's pages as pictures, charged like a pack.
+async function startSolve(res, user, body, { store, meter, jobs, solve, runInBackground }) {
+  const fileName = typeof body?.fileName === 'string' ? body.fileName.slice(0, 200) : ''
+  const images = readImages(body?.images)
+  if (images.error) return sendJson(res, 400, { error: images.error.replace('diagram pages', 'pages') })
+  if (images.length === 0) return sendJson(res, 400, { error: 'Add the pages of the paper first.' })
+  if (images.length > MAX_PAPER_PAGES) return sendJson(res, 400, { error: `Send up to ${MAX_PAPER_PAGES} pages at a time.` })
+
+  let slot, plan
+  try {
+    const subscription = activeSubscription(await getSubscription(store, user.id))
+    plan = plansFromEnv()[subscription?.plan ?? 'free']
+    const expected = Math.max(1, Math.ceil(estimateSolveUsd(images.length, plan.fastModel) * nairaPerUsd()))
+    slot = await meter.reserveCost(user.id, subscription, expected)
+  } catch (err) {
+    console.error('[solve] Usage store failed:', err.message)
+    return unavailable(res)
+  }
+  if (!slot.ok) {
+    const { status, error } = limitMessage(slot.reason, plan)
+    return sendJson(res, status, { error: slot.reason === 'too-long' ? 'That many pages is more than your plan allows at once. Try fewer pages.' : error, reason: slot.reason, resetsAt: slot.resetsAt ?? null, plan: plan.id })
+  }
+
+  const jobId = randomUUID()
+  const startedAt = Date.now()
+  try {
+    await jobs.set(jobId, { status: 'running', startedAt, owner: user.id })
+  } catch (err) {
+    console.error('[solve] Job store failed:', err.message)
+    await slot.release().catch(() => {})
+    return unavailable(res)
+  }
+  const generate = ({ images, fileName, fast, signal, onCost }) => solve({ images, fileName, fast, signal, onCost })
+  runInBackground(runJob({ jobId, startedAt, owner: user.id, text: '', fileName, images, slot, jobs, generate, theory: false, fast: plan.fastModel }))
   sendJson(res, 202, { jobId })
 }
 

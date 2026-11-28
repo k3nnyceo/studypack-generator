@@ -233,7 +233,7 @@ const CACHE_WAIT_MS = 45_000
 // Vercel's 300-second limit.
 const RETRY_BEFORE_MS = 170_000
 
-class StreamStalledError extends Error {}
+export class StreamStalledError extends Error {}
 
 // On Bedrock, a retry goes to the other cross-region version of the model
 // (global <-> US-only), which tends to be slow at different moments.
@@ -414,7 +414,7 @@ export async function generateStudyGuide({ text, fileName, images = [], signal, 
 }
 
 // `raw`: return the message without checking or parsing it (the cache warm-up).
-async function callClaude({ client, model = MODEL, system, notes, instruction, schema, maxTokens, effort, onStart, raw = false, signal }) {
+export async function callClaude({ client, model = MODEL, system, notes, instruction, schema, maxTokens, effort, onStart, raw = false, signal }) {
   // Server-side refusal fallbacks exist only on the Claude API (Opus/Fable tier):
   // if a safety classifier declines, it retries on the recommended model. Bedrock
   // doesn't offer them, so a refusal there is reported to the student instead.
