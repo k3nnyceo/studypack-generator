@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-11-reminders',
+    title: 'Daily reminders and a weekly progress email',
+    body: 'Turn them on at the bottom of Today: one evening nudge about cards due, exams and your streak, and your week in an email every Sunday.',
+    cta: { label: 'Open Today', view: 'today' },
+  },
+  {
     id: '2026-11-meet-neo',
     title: 'Meet Neo, your study tutor',
     body: 'Stuck on a lecture? Open a pack and tap Ask Neo. Neo has read your notes, explains in plain words, and shows you the exact page. On Library, Ask Neo works across all your packs.',
