@@ -23,6 +23,7 @@ import Today, { TodayStrip } from './components/Today.jsx'
 import BottomNav from './components/BottomNav.jsx'
 import WhatsNew from './components/WhatsNew.jsx'
 import Reminders from './components/Reminders.jsx'
+import WeeklyEmail from './components/WeeklyEmail.jsx'
 import { useDueCards } from './lib/dueCards.js'
 import ExamPlan from './components/ExamPlan.jsx'
 import { dailyPlan, TASK_XP, upcomingExams, useExamPlan } from './lib/examPlan.js'
@@ -812,7 +813,14 @@ export default function App() {
               hasExams={exams.length > 0}
               signedIn={Boolean(auth.user)}
               sound={studySound}
-              reminders={auth.user ? <Reminders user={auth.user} /> : null}
+              reminders={
+                auth.user ? (
+                  <>
+                    <Reminders user={auth.user} />
+                    <WeeklyEmail user={auth.user} />
+                  </>
+                ) : null
+              }
               plan={
                 <ExamPlan
                   exams={exams}

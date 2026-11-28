@@ -53,7 +53,7 @@ async function call(store, method, url, { body = null, headers = {}, user = ada,
       this.body = JSON.parse(text)
     },
   }
-  await handleLibraryRequest({ method, url, headers }, res, body, { store, env, getUser: async () => user, send })
+  await handleLibraryRequest({ method, url, headers }, res, body, { store, env, getUser: async () => user, send: send && { push: send } })
   return res
 }
 
@@ -71,11 +71,11 @@ test('the daily run sends once per day, only with the cron secret, and drops dea
   }
   assert.equal((await call(store, 'GET', '/api/library?cron=reminders', { send })).status, 401)
   const run = await call(store, 'GET', '/api/library?cron=reminders', { headers: { authorization: 'Bearer s3cret' }, send })
-  assert.deepEqual(run.body, { students: 1, sent: 1, removed: 0 })
+  assert.deepEqual(run.body.reminders, { students: 1, sent: 1, removed: 0 })
   assert.equal(sent[0].title, '8 flashcards due')
   assert.equal(sent[0].url, '/#/today')
   const again = await call(store, 'GET', '/api/library?cron=reminders', { headers: { authorization: 'Bearer s3cret' }, send })
-  assert.equal(again.body.sent, 0, 'not twice in a day')
+  assert.equal(again.body.reminders.sent, 0, 'not twice in a day')
 
   // A device that's gone is removed at its next reminder; turning off removes it at once.
   const bola = { id: 'u-bola' }
@@ -83,7 +83,7 @@ test('the daily run sends once per day, only with the cron secret, and drops dea
   await store.put(bola.id, { id: 'p1', fingerprint: 'pack', guide: {} })
   await store.setProgress(bola.id, { cards: cards(8, Date.now() - 1000) })
   const third = await call(store, 'GET', '/api/library?cron=reminders', { headers: { authorization: 'Bearer s3cret' }, send })
-  assert.equal(third.body.removed, 1)
+  assert.equal(third.body.reminders.removed, 1)
   assert.deepEqual(await store.pushUsers(), ['u-ada'])
   await call(store, 'PUT', '/api/library?push=1', { body: { remove: subscription.endpoint } })
   assert.deepEqual(await store.pushUsers(), [])

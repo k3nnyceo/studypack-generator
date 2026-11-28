@@ -8,7 +8,9 @@
 //   DELETE ?id=<id>   { ok: true }
 //   ?progress=1       study progress (XP, streak, exam plan, …): see below
 //   ?push=1           daily reminders on this device: see below
-//   ?cron=reminders   the daily reminder run (Vercel cron, server/reminders.js)
+//   ?weekly=1         the weekly progress email: see below
+//   ?cron=daily       the daily run (Vercel cron): reminders, and on Sundays
+//                     the weekly emails (server/reminders.js, weeklyEmail.js)
 //
 // A summary is a library entry (src/lib/library.js) without `guide`:
 // { id, title, course, topic, sourceName, savedAt, fingerprint }. Listing
@@ -22,6 +24,8 @@ import { isDeployed, redisFromEnv } from './usageLimits.js'
 import { describe } from '../src/lib/library.js'
 import { mergeProgress } from '../src/lib/progressMerge.js'
 import { isSubscription, sendReminders, vapidFromEnv, withDevice } from './reminders.js'
+import { checkUnsubscribe, isSunday, sendWeeklyEmails } from './weeklyEmail.js'
+import { emailProvider } from './email.js'
 import { validateStudyGuide } from '../src/lib/studyGuideFormat.js'
 
 export const MAX_PACKS = 300
@@ -70,6 +74,18 @@ export function upstashLibraryStore(redis) {
       }
     },
     pushUsers: async () => (await redis.smembers('studypack:push:users')) ?? [],
+    // The weekly email: { email, name } per account that turned it on.
+    getWeekly: (user) => redis.get(`studypack:weekly:${user}`),
+    async setWeekly(user, who) {
+      if (who) {
+        await redis.set(`studypack:weekly:${user}`, who)
+        await redis.sadd('studypack:weekly:users', user)
+      } else {
+        await redis.del(`studypack:weekly:${user}`)
+        await redis.srem('studypack:weekly:users', user)
+      }
+    },
+    weeklyUsers: async () => (await redis.smembers('studypack:weekly:users')) ?? [],
     // True the first time for a day, so a retried cron doesn't send twice.
     markReminded: async (user, day) => (await redis.set(`studypack:push:sent:${user}:${day}`, 1, { nx: true, ex: 2 * 24 * 60 * 60 })) === 'OK',
   }
@@ -79,6 +95,7 @@ export function memoryLibraryStore() {
   const users = new Map()
   const progress = new Map()
   const push = new Map()
+  const weekly = new Map()
   const reminded = new Set()
   const packs = (user) => users.get(user) ?? users.set(user, new Map()).get(user)
   return {
@@ -93,6 +110,9 @@ export function memoryLibraryStore() {
     getPush: async (user) => push.get(user) ?? [],
     setPush: async (user, devices) => void (devices.length ? push.set(user, devices) : push.delete(user)),
     pushUsers: async () => [...push.keys()],
+    getWeekly: async (user) => weekly.get(user) ?? null,
+    setWeekly: async (user, who) => void (who ? weekly.set(user, who) : weekly.delete(user)),
+    weeklyUsers: async () => [...weekly.keys()],
     markReminded: async (user, day) => !reminded.has(`${user}:${day}`) && Boolean(reminded.add(`${user}:${day}`)),
   }
 }
@@ -105,7 +125,8 @@ function getDefaultStore() {
 
 export async function handleLibraryRequest(req, res, body, { store = getDefaultStore(), getUser = getSessionUser, env = process.env, send } = {}) {
   const params = new URL(req.url, 'http://localhost').searchParams
-  if (params.get('cron') === 'reminders') return handleReminderRun(req, res, store, env, send)
+  if (params.get('cron') === 'daily' || params.get('cron') === 'reminders') return handleDailyRun(req, res, store, env, send)
+  if (params.get('weekly') === 'stop') return handleUnsubscribe(req, res, params, store, env)
   const user = await getUser(req)
   if (!user) return sendJson(res, 401, { error: 'Sign in to sync your library.' })
   if (!store) {
@@ -115,6 +136,7 @@ export async function handleLibraryRequest(req, res, body, { store = getDefaultS
 
   if (params.has('progress')) return handleProgress(req, res, user, body, store)
   if (params.has('push')) return handlePush(req, res, user, body, store, env)
+  if (params.has('weekly')) return handleWeekly(req, res, user, body, store, env)
   const id = params.get('id')
   if (id !== null && !ENTRY_ID.test(id)) return sendJson(res, 400, { error: 'Invalid pack id.' })
 
@@ -190,18 +212,64 @@ async function handlePush(req, res, user, body, store, env) {
   }
 }
 
-// Vercel sends `Authorization: Bearer <CRON_SECRET>` with each cron request.
-async function handleReminderRun(req, res, store, env, send) {
-  if (!env.CRON_SECRET || req.headers?.authorization !== `Bearer ${env.CRON_SECRET}`) return sendJson(res, 401, { error: 'Not allowed.' })
-  const vapid = vapidFromEnv(env)
-  if (!vapid || !store) return sendJson(res, 503, { error: 'Reminders aren’t set up.' })
+// The weekly progress email (server/weeklyEmail.js, src/lib/weeklyEmail.js):
+//   GET ?weekly=1                   { on, available }
+//   PUT ?weekly=1 { on: boolean }   turn it on (to the account's email) or off
+//   GET ?weekly=stop&u=&s=          the email's unsubscribe link (no sign-in)
+async function handleWeekly(req, res, user, body, store, env) {
+  const available = Boolean(emailProvider(env)) && Boolean(user.email)
   try {
-    const result = await sendReminders({ store, vapid, ...(send ? { send } : {}) })
-    console.log(`[reminders] students=${result.students} sent=${result.sent} removed=${result.removed}`)
+    if (req.method === 'GET') return sendJson(res, 200, { on: Boolean(await store.getWeekly(user.id)), available })
+    if (req.method !== 'PUT' || typeof body?.on !== 'boolean') return sendJson(res, 400, { error: 'Invalid request.' })
+    if (body.on && !available) return sendJson(res, 503, { error: 'Weekly emails aren’t available right now.' })
+    await store.setWeekly(user.id, body.on ? { email: user.email, name: user.name ?? '', since: Date.now() } : null)
+    return sendJson(res, 200, { on: body.on, available })
+  } catch (err) {
+    console.error('[library] Weekly email settings failed:', err.message)
+    return sendJson(res, 503, { error: 'Weekly emails aren’t available right now.' })
+  }
+}
+
+async function handleUnsubscribe(req, res, params, store, env) {
+  const userId = params.get('u')
+  const page = (status, message) => {
+    res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+    res.end(
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>StudyPack</title>` +
+        `<body style="font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;color:#1c1917">` +
+        `<p style="font-weight:800;color:#7440df">StudyPack</p><p>${message}</p><p><a href="/">Open StudyPack</a></p></body>`,
+    )
+  }
+  if (!store || !checkUnsubscribe(userId, params.get('s'), env)) return page(400, 'This link isn’t valid. You can turn weekly emails off on the Today screen.')
+  try {
+    await store.setWeekly(userId, null)
+    return page(200, 'Done: you won’t get weekly emails any more. You can turn them back on from the Today screen.')
+  } catch (err) {
+    console.error('[library] Unsubscribe failed:', err.message)
+    return page(503, 'Something went wrong. Please try again in a minute.')
+  }
+}
+
+// The daily run (vercel.json): push reminders every day, and the weekly
+// emails on Sundays. Vercel sends `Authorization: Bearer <CRON_SECRET>`.
+async function handleDailyRun(req, res, store, env, send) {
+  if (!env.CRON_SECRET || req.headers?.authorization !== `Bearer ${env.CRON_SECRET}`) return sendJson(res, 401, { error: 'Not allowed.' })
+  if (!store) return sendJson(res, 503, { error: 'The daily run isn’t set up.' })
+  const result = {}
+  const vapid = vapidFromEnv(env)
+  try {
+    if (vapid) {
+      result.reminders = await sendReminders({ store, vapid, ...(send?.push ? { send: send.push } : {}) })
+      console.log(`[reminders] students=${result.reminders.students} sent=${result.reminders.sent} removed=${result.reminders.removed}`)
+    }
+    if (isSunday() || send?.forceWeekly) {
+      result.weekly = await sendWeeklyEmails({ store, env, ...(send?.email ? { send: send.email } : {}) })
+      console.log(`[weekly] students=${result.weekly.students} sent=${result.weekly.sent}`)
+    }
     return sendJson(res, 200, result)
   } catch (err) {
-    console.error('[reminders] Run failed:', err.message)
-    return sendJson(res, 503, { error: 'The reminder run failed.' })
+    console.error('[daily] Run failed:', err.message)
+    return sendJson(res, 503, { error: 'The daily run failed.' })
   }
 }
 

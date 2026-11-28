@@ -199,7 +199,7 @@ them; remove one in the app if they ask.
 - Students turn them on at the bottom of **Today** (signed in, on a phone or
   browser that allows notifications; on iPhone only in the installed app).
 - Every day at 5pm Lagos time, Vercel's cron (`vercel.json`) calls
-  `/api/library?cron=reminders`. Each student gets at most one notification,
+  `/api/library?cron=daily`. Each student gets at most one notification,
   about an exam in the next two weeks, cards due, or a streak ending that
   night, and none on a day they've already studied.
 - Check a run: Vercel → studypack-generator → **Settings → Cron Jobs** (you
@@ -207,6 +207,17 @@ them; remove one in the app if they ask.
   `[reminders] students=… sent=…`.
 - Without `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`, the
   switch is hidden and nothing is sent.
+
+### The weekly progress email
+
+- Students turn it on at the bottom of **Today** (signed in). Every Sunday at
+  5pm Lagos time, the same daily run emails each of them their week: time
+  studied, cards reviewed, quiz scores, streak, level, exams in the next 30
+  days and cards due. Nobody with nothing to report gets one.
+- It's sent through Brevo (or Resend), like sign-in codes. Brevo's free plan
+  sends 300 emails a day, so past about 250 subscribers, upgrade Brevo.
+- Every email has a one-click unsubscribe link. It needs `CRON_SECRET` set
+  (the reminder keys aren't needed for it). Logs show `[weekly] students=… sent=…`.
 
 ### Adding ready-made packs to the Pack library
 

@@ -1,6 +1,6 @@
 // Daily study reminders: a push notification to students who turned them on
 // (src/lib/reminders.js), sent once a day by a Vercel cron (vercel.json) to
-// /api/library?cron=reminders. Each message is built from the student's
+// /api/library?cron=daily. Each message is built from the student's
 // synced progress (src/lib/progressSync.js): flashcards due, exams in the
 // next two weeks, and a streak that ends tonight. Nobody gets one on a day
 // they've already studied, or when there's nothing to say.
