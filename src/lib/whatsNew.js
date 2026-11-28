@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-11-meet-neo',
+    title: 'Meet Neo, your study tutor',
+    body: 'Stuck on a lecture? Open a pack and tap Ask Neo. Neo has read your notes, explains in plain words, and shows you the exact page. On Library, Ask Neo works across all your packs.',
+  },
+  {
     id: '2026-11-share-streak',
     title: 'Show off your study streak',
     body: 'From a 2-day streak, share it on X or WhatsApp from Today. Friends who join through your link earn you free days.',
@@ -27,7 +32,7 @@ export const announcements = (discordUrl) => [
     id: '2026-11-ask-library',
     title: 'Ask your whole library',
     body: 'Ask one question across all your study packs: what to revise first, how topics connect, or a quick quiz. Answers show which pack they come from.',
-    cta: { label: 'Ask your library', view: 'library' },
+    cta: { label: 'Ask Neo', view: 'library' },
   },
   {
     id: '2026-11-progress-sync',

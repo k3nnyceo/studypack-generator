@@ -1,4 +1,4 @@
-import { ArrowUp, BookMarked, BookOpenText, MessageCircleQuestion, Sparkles, Square, Trash2, X } from 'lucide-react'
+import { ArrowUp, BookMarked, BookOpenText, Sparkles, Square, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { askAboutPack } from '../lib/ask.js'
 import { buildAskContext, buildLibraryContext, withPackNames } from '../lib/askContext.js'
@@ -11,7 +11,7 @@ import { Button } from './ui.jsx'
 const MAX_SAVED = 30
 const storageKey = (packKey) => `studypack.ask.v1.${packKey}`
 
-// "Ask about this pack": a chat about the open pack's lecture (server/ask.js).
+// "Ask Neo": a chat with Neo, StudyPack's tutor, about the open pack's lecture (server/ask.js).
 // Answers come from the lecture's notes on this device and cite their pages,
 // which open in the source viewer; without the notes, from the pack itself.
 // A side panel on wide screens, a bottom sheet on phones. The conversation
@@ -100,23 +100,23 @@ export default function AskPanel({ guide, source, packKey, library, initialQuest
         `Quiz me on ${guide.modules[1]?.title ?? guide.modules[0]?.title}`,
         'Help me remember the key terms',
       ]
-  const name = library ? 'Ask your library' : 'Ask about this pack'
+  const name = 'Neo'
   const fromNotes = Boolean(source?.sections?.length)
 
   return (
     <aside
       role="dialog"
-      aria-label={name}
+      aria-label={library ? 'Ask Neo about your library' : 'Ask Neo about this pack'}
       className="animate-sheet-up fixed inset-x-0 bottom-0 z-40 flex h-[82dvh] flex-col overflow-hidden rounded-t-3xl bg-white shadow-elevated ring-1 ring-stone-200 lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[26rem] lg:rounded-none lg:rounded-l-3xl"
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-stone-100 px-4 py-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-          <MessageCircleQuestion className="size-5" strokeWidth={2.25} aria-hidden />
-        </span>
+        <NeoAvatar className="size-9 text-base" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-stone-900">{name}</p>
+          <p className="text-sm font-bold text-stone-900">
+            {name} <span className="font-medium text-stone-500">· your study tutor</span>
+          </p>
           <p className="truncate text-xs text-stone-500">
-            {library ? `${library.entries.length} study pack${library.entries.length === 1 ? '' : 's'}` : guide.title}
+            {library ? `Across your ${library.entries.length} study pack${library.entries.length === 1 ? '' : 's'}` : guide.title}
           </p>
         </div>
         {messages.length > 0 && !busy && (
@@ -143,14 +143,19 @@ export default function AskPanel({ guide, source, packKey, library, initialQuest
       <div ref={list} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4" aria-live="polite">
         {messages.length === 0 && (
           <div className="space-y-4">
-            <p className="text-sm leading-relaxed text-stone-600">
-              {library
-                ? 'Ask anything across all your study packs: what to revise, how topics connect, or a quick quiz. Answers name the pack they come from, and you can tap it to open it.'
-                : 'Ask anything about this lecture: a point you didn’t get, a worked example, what to revise. '}
-              {library ? null : fromNotes
-                ? `Answers come from your ${unitOf(source).toLowerCase()}s, with links to the exact ${unitOf(source).toLowerCase()}.`
-                : 'This pack’s lecture isn’t on this device, so answers come from the pack itself.'}
-            </p>
+            <div className="flex items-start gap-2.5">
+              <NeoAvatar className="mt-0.5 size-7 text-xs" />
+              <div className="rounded-2xl rounded-tl-md bg-stone-100 px-3.5 py-2.5 text-sm leading-relaxed text-stone-700">
+                <p className="font-semibold text-stone-900">Hi, I’m Neo 👋</p>
+                <p className="mt-1">
+                  {library
+                    ? 'I’ve read all your study packs. Ask me what to revise, how topics connect, or for a quick quiz, and I’ll show you which pack each answer comes from.'
+                    : fromNotes
+                      ? `I’ve read this lecture. Ask me about anything you didn’t get, and I’ll point you to the exact ${unitOf(source).toLowerCase()} in your notes.`
+                      : 'I’ve read this study pack. Ask me about anything you didn’t get, for a worked example, or what to revise.'}
+                </p>
+              </div>
+            </div>
             <div className="flex flex-wrap gap-2">
               {suggestions.map((s) => (
                 <button
@@ -173,6 +178,10 @@ export default function AskPanel({ guide, source, packKey, library, initialQuest
             </p>
           ) : (
             <div key={i} className="max-w-[95%] text-sm leading-relaxed text-stone-800">
+              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-stone-500">
+                <NeoAvatar className="size-5 text-[10px]" />
+                Neo
+              </p>
               {m.text ? <AnswerText text={m.text} source={source} onOpenSource={onOpenSource} packs={m.packs} library={library} /> : m.pending && <Thinking />}
               {m.error && (
                 <div className="mt-2 rounded-xl bg-amber-50 p-3 text-amber-900 ring-1 ring-amber-200" role="alert">
@@ -195,7 +204,7 @@ export default function AskPanel({ guide, source, packKey, library, initialQuest
       <div className="shrink-0 border-t border-stone-100 p-3">
         {!signedIn ? (
           <div className="space-y-2 px-1 pb-1">
-            <p className="text-sm font-semibold text-stone-800">Sign in to ask about your {library ? 'library' : 'pack'}</p>
+            <p className="text-sm font-semibold text-stone-800">Sign in to chat with Neo</p>
             <div className="min-h-10">{authReady && <SignIn text="continue_with" />}</div>
           </div>
         ) : (
@@ -222,7 +231,7 @@ export default function AskPanel({ guide, source, packKey, library, initialQuest
                   send(draft)
                 }
               }}
-              placeholder={online ? (library ? 'Ask about any of your packs…' : 'Ask about this lecture…') : 'You’re offline'}
+              placeholder={online ? (library ? 'Ask Neo about any of your packs…' : 'Ask Neo about this lecture…') : 'You’re offline'}
               disabled={!online}
               aria-label="Your question"
               className="max-h-36 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 text-base outline-none placeholder:text-stone-400 sm:text-sm"
@@ -256,10 +265,25 @@ export default function AskPanel({ guide, source, packKey, library, initialQuest
 
 function Thinking() {
   return (
-    <span className="inline-flex gap-1 py-2" aria-label="Writing an answer">
-      {[0, 1, 2].map((i) => (
-        <span key={i} className="size-1.5 animate-pulse rounded-full bg-stone-400" style={{ animationDelay: `${i * 150}ms` }} />
-      ))}
+    <span className="inline-flex items-center gap-2 py-1 text-xs text-stone-500" aria-label="Writing an answer">
+      <span className="inline-flex gap-1">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="size-1.5 animate-pulse rounded-full bg-brand-400" style={{ animationDelay: `${i * 150}ms` }} />
+        ))}
+      </span>
+      Neo is thinking…
+    </span>
+  )
+}
+
+// Neo's face: a small violet badge with an N.
+export function NeoAvatar({ className = '' }) {
+  return (
+    <span
+      className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-700 font-extrabold text-white shadow-sm ${className}`}
+      aria-hidden
+    >
+      N
     </span>
   )
 }

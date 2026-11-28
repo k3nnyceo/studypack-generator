@@ -1119,7 +1119,7 @@ export default function App() {
             className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center gap-2 rounded-full bg-brand-600 py-3 pr-5 pl-4 text-sm font-semibold text-white shadow-elevated ring-4 ring-white/70 transition hover:bg-brand-700 active:scale-95 sm:right-6 md:bottom-6"
           >
             <MessageCircleQuestion className="size-5" strokeWidth={2.25} aria-hidden />
-            Ask about this pack
+            Ask Neo
           </button>
         ))}
 

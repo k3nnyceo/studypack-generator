@@ -53,7 +53,7 @@ export default function Library({
         <div className="flex flex-wrap gap-2">
           {onAsk && entries.length > 0 && (
             <Button icon={MessageCircleQuestion} onClick={onAsk}>
-              Ask your library
+              Ask Neo
             </Button>
           )}
           <Button icon={LibraryBig} onClick={onBrowseShared}>
