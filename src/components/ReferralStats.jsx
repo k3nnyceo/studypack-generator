@@ -3,10 +3,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { formatNaira } from '../lib/billing.js'
 import { fetchReviews } from '../lib/reviews.js'
 import CopyButton from './CopyButton.jsx'
+import Sales from './Sales.jsx'
 import { Badge, Button, Eyebrow } from './ui.jsx'
 
 // For StudyPack's admins (ADMIN_EMAILS): which share links bring visits,
-// sign-ups and paying students, plus a builder for new links.
+// sign-ups and paying students, plus a builder for new links. Sales (who's
+// paying and recent payments) come first.
 export default function ReferralStats() {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
@@ -36,8 +38,16 @@ export default function ReferralStats() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Eyebrow>Admin</Eyebrow>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-stone-900">Where students come from</h1>
-          <p className="mt-1 max-w-2xl text-stone-500">
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-stone-900">Sales and growth</h1>
+        </div>
+      </div>
+
+      <Sales />
+
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-stone-900">Where students come from</h2>
+          <p className="mt-1 max-w-2xl text-sm text-stone-500">
             Each student counts for the first link they arrived through, so their sign-up and payments are credited to it.
           </p>
         </div>

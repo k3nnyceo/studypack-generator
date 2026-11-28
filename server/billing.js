@@ -15,6 +15,7 @@ import { getSessionUser } from './auth.js'
 import { cleanLicenseKey, gumroadProducts, purchaseNaira, purchaseProblem, verifyGumroadKey } from './gumroad.js'
 import { discountedPrice, FRIEND_DISCOUNT, friendDiscount, hadDiscount, rememberDiscount, rewardInviter } from './invites.js'
 import { recordPayment } from './referrals.js'
+import { logSale } from './sales.js'
 import { sendJson } from './http.js'
 import { ensurePaystackPlan, paystack, paystackKey, validSignature } from './paystack.js'
 import { estimateCostUsd, PAID_PLANS, passesFromEnv, plansFromEnv, toNaira } from './plans.js'
@@ -266,6 +267,7 @@ async function applyTransaction({ store, reference, env, api, plans, now, expect
       await setAutoRenew(store, userId, { priceChange: null })
     }
     await creditReferral(store, userId, tx.amount / 100, plans, now())
+    await logSale(store, { reference, at: now(), userId, email: email ?? null, plan: planId, pass: pass?.id ?? null, months, amountNaira: tx.amount / 100, autoRenew, periodEnd: record.periodEnd, via: 'paystack' })
     console.log(`[billing] ${reference}: ${userId} on ${planId} until ${new Date(record.periodEnd).toISOString()}${autoRenew ? ' (auto-renew)' : ''}`)
     // A plan change ends the old plan's card subscription, so it isn't charged again.
     const renew = await getAutoRenew(store, userId)
@@ -313,6 +315,7 @@ async function redeemGumroadKey({ store, user, key: raw, env, gumroad, plans, no
   const { applied, record } = await applyPayment(store, { userId: user.id, planId, reference }, plans, now())
   if (applied) {
     await creditReferral(store, user.id, purchaseNaira(purchase, env), plans, now())
+    await logSale(store, { reference, at: now(), userId: user.id, email: user.email ?? null, plan: planId, pass: null, months: 1, amountNaira: purchaseNaira(purchase, env), autoRenew: false, periodEnd: record.periodEnd, via: 'gumroad' })
     console.log(`[billing] ${reference}: ${user.id} on ${planId} until ${new Date(record.periodEnd).toISOString()} (Gumroad)`)
   }
   return {}

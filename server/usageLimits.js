@@ -59,6 +59,17 @@ export function upstashStore(redis) {
     hdel: (key, field) => redis.hdel(key, field),
     del: (key) => redis.del(key),
     unclaim: (key) => redis.del(key),
+    // Every key matching a pattern such as 'studypack:sub:*' (admin reports).
+    async scan(match) {
+      const keys = []
+      let cursor = '0'
+      do {
+        const [next, batch] = await redis.scan(cursor, { match, count: 500 })
+        keys.push(...batch)
+        cursor = String(next)
+      } while (cursor !== '0')
+      return keys
+    },
   }
 }
 
@@ -92,6 +103,10 @@ export function memoryStore() {
     hdel: async (key, field) => void values.get(key)?.delete(field),
     del: async (key) => void values.delete(key),
     unclaim: async (key) => void values.delete(key),
+    scan: async (match) => {
+      const pattern = new RegExp(`^${match.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`)
+      return [...values.keys()].filter((key) => pattern.test(key))
+    },
   }
 }
 

@@ -7,12 +7,14 @@
 //   GET  /api/referrals           the stats; only for ADMIN_EMAILS
 //   GET  /api/referrals?mine=1    the signed-in student's invite link and rewards
 //   …and the ratings and reviews in server/reviews.js (?review=mine,
-//   POST { action: 'review' }, ?reviews=1 for admins), here to save a function.
+//   POST { action: 'review' }, ?reviews=1 for admins), and ?sales=1 for admins
+//   (server/sales.js), here to save a function.
 //
 // Attribution is first-touch: the link a student first arrived through is
 // remembered in their browser, sent with their first sign-in, and kept on the
 // account, so their later payments count for that link. Students without one
 // count as "direct".
+import { salesReport } from './sales.js'
 import { getSessionUser } from './auth.js'
 import { sendJson } from './http.js'
 import { inviteSummary, isInviteRef, recordInvitedSignup } from './invites.js'
@@ -105,6 +107,7 @@ export async function handleReferralRequest(req, res, body, { store, getUser = g
       }
       if (!isAdmin(user, env)) return sendJson(res, 403, { error: 'Only StudyPack’s admins can see this.' })
       if (params.has('reviews')) return sendJson(res, 200, await listReviews(store))
+      if (params.has('sales')) return sendJson(res, 200, await salesReport(store))
       return sendJson(res, 200, { rows: await referralStats(store) })
     }
   } catch (err) {

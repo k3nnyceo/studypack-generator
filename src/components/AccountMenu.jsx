@@ -148,7 +148,7 @@ function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-stone-100"
             >
               <BarChart3 className="size-4" strokeWidth={2.25} aria-hidden />
-              Referral stats & reviews
+              Sales, referrals & reviews
             </button>
           )}
           <button
