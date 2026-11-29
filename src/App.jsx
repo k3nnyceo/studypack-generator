@@ -1136,7 +1136,11 @@ export default function App() {
           <button
             type="button"
             onClick={() => setAskOpen(true)}
-            className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center gap-2 rounded-full bg-brand-600 py-3 pr-5 pl-4 text-sm font-semibold text-white shadow-elevated ring-4 ring-white/70 transition hover:bg-brand-700 active:scale-95 sm:right-6 md:bottom-6"
+            // On phones it would sit on the flashcard and quiz answer buttons,
+            // so there it's on the other screens only (Guide is one tap away).
+            className={`fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 items-center gap-2 rounded-full bg-brand-600 py-3 pr-5 pl-4 text-sm font-semibold text-white shadow-elevated ring-4 ring-white/70 transition hover:bg-brand-700 active:scale-95 sm:right-6 md:bottom-6 ${
+              view === 'flashcards' || view === 'quiz' ? 'hidden md:inline-flex' : 'inline-flex'
+            }`}
           >
             <MessageCircleQuestion className="size-5" strokeWidth={2.25} aria-hidden />
             Ask Neo
