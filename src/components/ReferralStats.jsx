@@ -2,6 +2,7 @@ import { Link2, Loader2, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { formatNaira } from '../lib/billing.js'
 import { fetchReviews } from '../lib/reviews.js'
+import { moderation, paperUrl, REPORT_REASONS, setPaperHidden } from '../lib/paperBank.js'
 import CopyButton from './CopyButton.jsx'
 import Sales from './Sales.jsx'
 import { Badge, Button, Eyebrow } from './ui.jsx'
@@ -125,6 +126,7 @@ export default function ReferralStats() {
       )}
 
       <Reviews />
+      <BankModeration />
     </div>
   )
 }
@@ -166,6 +168,70 @@ function Reviews() {
               <p className="text-xs text-stone-500">
                 {r.name || 'No name'} · {r.email} · {r.plan} · {new Date(r.at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+// The past-paper bank: papers students reported (several reports hide one
+// until it's looked at here). Show brings a paper back for good; Hide takes
+// it down.
+function BankModeration() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(null)
+  const load = useCallback(() => {
+    moderation()
+      .then(setData)
+      .catch((err) => setError(err.message))
+  }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  async function toggle(paper) {
+    setBusy(paper.id)
+    try {
+      await setPaperHidden(paper.id, !paper.hidden)
+      load()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const label = (id) => REPORT_REASONS.find((r) => r.id === id)?.label ?? id
+  return (
+    <section aria-labelledby="bank-mod-heading" className="space-y-3">
+      <h2 id="bank-mod-heading" className="flex flex-wrap items-baseline gap-x-3 text-xl font-bold text-stone-900">
+        Past-paper bank
+        {data && <span className="text-sm font-semibold text-stone-500">{data.total} shared</span>}
+      </h2>
+      {error && <p className="text-sm text-rose-700">{error}</p>}
+      {data?.papers.length === 0 && <p className="text-sm text-stone-500">No reported papers.</p>}
+      {data?.papers.length > 0 && (
+        <ul className="space-y-2">
+          {data.papers.map((p) => (
+            <li key={p.id} className="card flex flex-wrap items-center gap-3 p-4">
+              <div className="min-w-0 flex-1">
+                <a href={paperUrl(p.id, 'admin')} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 hover:underline">
+                  {p.course} · {p.university}
+                  {p.year && ` · ${p.year}`}
+                </a>
+                <p className="text-sm text-stone-500">
+                  {Object.entries(p.reasons)
+                    .map(([id, n]) => `${label(id)} (${n})`)
+                    .join(', ') || 'No reports'}
+                </p>
+              </div>
+              {p.hidden ? <Badge tone="rose">Hidden</Badge> : <Badge tone="emerald">Live</Badge>}
+              <Button size="sm" onClick={() => toggle(p)} disabled={busy === p.id}>
+                {p.hidden ? 'Show again' : 'Hide'}
+              </Button>
             </li>
           ))}
         </ul>

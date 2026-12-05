@@ -35,6 +35,7 @@ import { takePaymentReturn, useBilling } from './lib/billing.js'
 import { captureReferral } from './lib/referral.js'
 import { packLabel, shareUrl, streakMessage, streakUrl, takePackParam, useInviteCode } from './lib/shareLinks.js'
 import { fetchShared, listShared, removeShared, sharePack } from './lib/shared.js'
+import { takePaperParam } from './lib/paperBank.js'
 import { buildFlashcards } from './lib/flashcards.js'
 import { generateStudyGuide, getPendingJobs, resumePendingJob } from './lib/generateStudyGuide.js'
 import { parseDocument, ScannedPdfError, validateFile } from './lib/parseDocument.js'
@@ -83,6 +84,8 @@ const paymentReturn = takePaymentReturn()
 captureReferral()
 // A shared link to a Pack library pack (/?pack=<id>, src/lib/shareLinks.js).
 const linkedPack = takePackParam()
+// A shared past paper (?paper=<id>) opens on the Past questions screen.
+const linkedPaper = takePaperParam()
 
 // Each screen has its own address (#/library, #/plans, …) and history entry,
 // so the browser's Back and Forward buttons (and Android's back gesture) move
@@ -95,7 +98,7 @@ const viewFromUrl = () => {
   return VIEWS.includes(view) ? view : 'home'
 }
 const urlFor = (view) => (view === 'home' ? window.location.pathname + window.location.search : `#/${view}`)
-const initialView = paymentReturn ? 'plans' : linkedPack ? 'explore' : NEEDS_PACK.includes(viewFromUrl()) ? 'home' : viewFromUrl()
+const initialView = paymentReturn ? 'plans' : linkedPack ? 'explore' : linkedPaper ? 'solve' : NEEDS_PACK.includes(viewFromUrl()) ? 'home' : viewFromUrl()
 window.history.replaceState({ view: initialView }, '', urlFor(initialView))
 
 export default function App() {
@@ -107,6 +110,7 @@ export default function App() {
   const [error, setError] = useState(interruptedUploadMessage ?? '')
 
   const [guide, setGuide] = useState(null)
+  const [paperLink, setPaperLink] = useState(linkedPaper) // opened once, then forgotten
   const [activeEntryId, setActiveEntryId] = useState(null) // library entry currently open
   const auth = useAuth()
   const library = useLibrary(auth.user, { onSessionExpired: auth.expire })
@@ -956,6 +960,8 @@ export default function App() {
                   canUpgrade={Boolean(billing.billing?.paymentsEnabled) && billing.billing?.plan !== 'max'}
                   onOpenPlans={() => navigate('plans')}
                   onOpenPack={openFromLibrary}
+                  paperId={paperLink}
+                  onPaperOpened={() => setPaperLink(null)}
                 />
               </Suspense>
             </LoadBoundary>

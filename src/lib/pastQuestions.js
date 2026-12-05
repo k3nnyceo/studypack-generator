@@ -2,7 +2,9 @@
 // (a PDF page by page, or photos), Neo solves them as a job on the server
 // (server/pastQuestions.js, through /api/study-guide with mode 'solve'), and
 // solved papers are kept on this device:
-//   studypack.solved.v1 = [{ id, savedAt, title, course, fileName, questions }]
+//   studypack.solved.v1 = [{ id, savedAt, title, course, fileName, questions,
+//   bankId? }] (bankId: the paper's id in the past-paper bank, once shared or
+//   saved from it, src/lib/paperBank.js)
 // newest first. Each question is { number, question, marks, topic, steps,
 // answer, tip }.
 import { isImageFile, photos, scannedPdf } from './scanPages.js'
@@ -157,6 +159,7 @@ function writeSolved(list, storage = globalThis.localStorage) {
 
 export const saveSolved = (paper, storage) =>
   writeSolved([{ ...paper, id: `p${Date.now().toString(36)}`, savedAt: Date.now() }, ...readSolved(storage)], storage)
+export const updateSolved = (id, patch, storage) => writeSolved(readSolved(storage).map((p) => (p.id === id ? { ...p, ...patch } : p)), storage)
 export const removeSolved = (id, storage) => writeSolved(readSolved(storage).filter((p) => p.id !== id), storage)
 
 // The pack in the student's library that best covers a question, to revise

@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-paper-bank',
+    title: 'The past-paper bank',
+    body: 'Find past papers your coursemates already solved with Neo: search your course code. Solved one yourself? Share it so the next class can find it.',
+    cta: { label: 'Find past papers', view: 'solve' },
+  },
+  {
     id: '2026-11-past-questions',
     title: 'Neo solves past questions',
     body: 'Snap or upload a past exam paper and Neo solves every question step by step, then shows which of your packs to revise each topic from.',

@@ -46,7 +46,7 @@ const server = http.createServer(async (req, res) => {
       const body = req.method === 'POST' ? await readJson(req, res) : null
       if (body !== undefined) await handleAuthRequest(req, res, body)
     } else if (pathname === '/api/library') {
-      const body = req.method === 'PUT' ? await readJson(req, res) : null
+      const body = req.method === 'PUT' || req.method === 'POST' ? await readJson(req, res) : null
       if (body !== undefined) await handleLibraryRequest(req, res, body)
     } else if (pathname === '/api/billing') {
       const body = req.method === 'POST' ? await readJson(req, res) : null

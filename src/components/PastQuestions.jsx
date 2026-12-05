@@ -1,7 +1,9 @@
 import { ArrowLeft, BookMarked, Camera, CheckCircle2, FileQuestion, Lightbulb, Loader2, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { formatResetTime } from '../lib/billing.js'
-import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, waitForSolve } from '../lib/pastQuestions.js'
+import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, updateSolved, waitForSolve } from '../lib/pastQuestions.js'
+import { fetchPaper } from '../lib/paperBank.js'
+import { BankPaperBar, BankSearch, ShareToBank } from './PaperBank.jsx'
 import NeoAvatar from './NeoAvatar.jsx'
 import SignIn from './SignIn.jsx'
 import { Rich } from './source/Blocks.jsx'
@@ -12,9 +14,13 @@ const savedDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 's
 // "Solve past questions" (src/lib/pastQuestions.js): upload a past exam paper,
 // Neo solves every question with working, and solved papers stay on this
 // device. `entries` (the library) suggest a pack to revise each topic from.
-export default function PastQuestions({ signedIn, authReady, online, entries, canUpgrade, onOpenPlans, onOpenPack }) {
+// Below, the past-paper bank (src/components/PaperBank.jsx): solved papers
+// students shared, found by course. `paperId` opens one from a shared link.
+export default function PastQuestions({ signedIn, authReady, online, entries, canUpgrade, onOpenPlans, onOpenPack, paperId, onPaperOpened }) {
   const [papers, setPapers] = useState(readSolved)
   const [openId, setOpenId] = useState(null)
+  // A paper from the bank being read: { status: 'loading' | 'ready' | 'error', paper?, error? }
+  const [bank, setBank] = useState(null)
   // A paper still being solved from before (a reload, or the screen left)
   // shows as being solved straight away, and is waited for below.
   const [resume] = useState(pendingSolve)
@@ -63,6 +69,64 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
     return () => abort.current?.abort('leaving')
   }, [resume])
 
+  async function openBank(id) {
+    setBank({ status: 'loading' })
+    window.scrollTo({ top: 0 })
+    try {
+      setBank({ status: 'ready', paper: await fetchPaper(id) })
+    } catch (err) {
+      setBank({ status: 'error', error: err.message })
+    }
+  }
+  const openBankRef = useRef(openBank)
+  const openedRef = useRef(onPaperOpened)
+  useEffect(() => {
+    if (!paperId) return
+    openBankRef.current(paperId)
+    openedRef.current?.()
+  }, [paperId])
+
+  if (bank) {
+    if (bank.status !== 'ready') {
+      return (
+        <div className="mx-auto max-w-3xl space-y-6">
+          <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={() => setBank(null)}>
+            All papers
+          </Button>
+          {bank.status === 'loading' ? (
+            <p className="flex items-center gap-2 text-stone-600" role="status">
+              <Loader2 className="size-5 animate-spin" aria-hidden /> Opening the paper…
+            </p>
+          ) : (
+            <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">
+              {bank.error}
+            </p>
+          )}
+        </div>
+      )
+    }
+    const mine = papers.find((p) => p.bankId === bank.paper.id)
+    return (
+      <Solved
+        paper={bank.paper}
+        entries={entries}
+        onOpenPack={onOpenPack}
+        onBack={() => setBank(null)}
+        bar={
+          <BankPaperBar
+            paper={bank.paper}
+            saved={Boolean(mine)}
+            signedIn={signedIn}
+            onSave={() => {
+              const { id, title, course, university, year, questions } = bank.paper
+              setPapers(saveSolved({ title, course, university, year, questions, bankId: id, fileName: '' }))
+            }}
+          />
+        }
+      />
+    )
+  }
+
   const open = papers.find((p) => p.id === openId)
   if (open) {
     return (
@@ -75,6 +139,16 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
           setPapers(removeSolved(open.id))
           setOpenId(null)
         }}
+        footer={
+          <ShareToBank
+            key={open.id}
+            paper={open}
+            signedIn={signedIn}
+            authReady={authReady}
+            online={online}
+            onShared={(bankId) => setPapers(updateSolved(open.id, { bankId }))}
+          />
+        }
       />
     )
   }
@@ -86,7 +160,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-stone-900">Solve past questions</h1>
         <p className="mt-2 max-w-2xl text-stone-600">
           Snap or upload a past exam paper. Neo solves every question step by step, the way you’d write it in the exam, and tells you which of your packs to revise
-          each topic from.
+          each topic from. Or find papers your coursemates already solved in the past-paper bank.
         </p>
       </div>
 
@@ -170,6 +244,8 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
           </ul>
         </section>
       )}
+
+      <BankSearch online={online} onOpen={openBank} />
     </div>
   )
 }
@@ -207,23 +283,27 @@ function Working({ status, onCancel }) {
   )
 }
 
-function Solved({ paper, entries, onOpenPack, onBack, onDelete }) {
+// A solved paper: the student's own (onDelete, and `footer` to share it), or
+// one from the bank (`bar` says where it came from).
+function Solved({ paper, entries, onOpenPack, onBack, onDelete, bar, footer }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-center justify-between gap-3">
         <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={onBack}>
           All papers
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={Trash2}
-          onClick={() => {
-            if (window.confirm('Delete these solutions from this device?')) onDelete()
-          }}
-        >
-          Delete
-        </Button>
+        {onDelete && (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Trash2}
+            onClick={() => {
+              if (window.confirm('Delete these solutions from this device?')) onDelete()
+            }}
+          >
+            Delete
+          </Button>
+        )}
       </div>
       <div>
         <Eyebrow>{paper.course || 'Past questions'}</Eyebrow>
@@ -232,6 +312,8 @@ function Solved({ paper, entries, onOpenPack, onBack, onDelete }) {
           {paper.questions.length} question{paper.questions.length === 1 ? '' : 's'}, solved by Neo. Try each one first, then check the working.
         </p>
       </div>
+      {bar}
+      {footer}
       <ol className="space-y-4">
         {paper.questions.map((q, i) => (
           <Question key={`${q.number}-${i}`} q={q} revise={packToRevise(q, entries)} onOpenPack={onOpenPack} />

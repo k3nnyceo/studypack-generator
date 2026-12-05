@@ -9,6 +9,7 @@
 //   ?progress=1       study progress (XP, streak, exam plan, …): see below
 //   ?push=1           daily reminders on this device: see below
 //   ?weekly=1         the weekly progress email: see below
+//   ?bank=1           the past-paper bank, open to everyone (server/paperBank.js)
 //   ?cron=daily       the daily run (Vercel cron): reminders, and on Sundays
 //                     the weekly emails (server/reminders.js, weeklyEmail.js)
 //
@@ -27,6 +28,7 @@ import { isSubscription, sendReminders, vapidFromEnv, withDevice } from './remin
 import { checkUnsubscribe, isSunday, sendWeeklyEmails } from './weeklyEmail.js'
 import { emailProvider } from './email.js'
 import { validateStudyGuide } from '../src/lib/studyGuideFormat.js'
+import { bankStoreFromEnv, handleBank } from './paperBank.js'
 
 export const MAX_PACKS = 300
 // A generated pack is ~30–60 KB; this leaves room for long hand-written ones.
@@ -123,10 +125,17 @@ function getDefaultStore() {
   return defaultStore
 }
 
-export async function handleLibraryRequest(req, res, body, { store = getDefaultStore(), getUser = getSessionUser, env = process.env, send } = {}) {
+let defaultBankStore
+function getBankStore() {
+  if (defaultBankStore === undefined) defaultBankStore = bankStoreFromEnv()
+  return defaultBankStore
+}
+
+export async function handleLibraryRequest(req, res, body, { store = getDefaultStore(), bankStore, getUser = getSessionUser, env = process.env, send } = {}) {
   const params = new URL(req.url, 'http://localhost').searchParams
   if (params.get('cron') === 'daily' || params.get('cron') === 'reminders') return handleDailyRun(req, res, store, env, send)
   if (params.get('weekly') === 'stop') return handleUnsubscribe(req, res, params, store, env)
+  if (params.has('bank')) return handleBank(req, res, params, body, { store: bankStore ?? getBankStore(), getUser, env })
   const user = await getUser(req)
   if (!user) return sendJson(res, 401, { error: 'Sign in to sync your library.' })
   if (!store) {
