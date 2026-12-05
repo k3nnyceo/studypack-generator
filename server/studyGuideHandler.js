@@ -5,6 +5,9 @@
 //                              "Solve past questions" (server/pastQuestions.js):
 //                              the paper's pages, solved by Neo; the job's
 //                              result (`guide`) is { kind: 'solutions', … }
+//   POST   { mode: 'solve', single: true, images?: [one], text?, focus? }
+//                              "Snap one question": one photo, or the
+//                              question typed, solved in one call
 //   POST   { text, fileName, images? }
 //                              signed in? -> validate -> reserve the pack's
 //                              expected cost on the account's plan -> start a
@@ -29,7 +32,7 @@ import { sendJson } from './http.js'
 import { jobStoreFromEnv } from './jobs.js'
 import { nairaPerUsd, plansFromEnv } from './plans.js'
 import { generateStudyGuide, StudyGuideError } from './studyGuide.js'
-import { estimateSolveUsd, MAX_PAPER_PAGES, solvePastQuestions } from './pastQuestions.js'
+import { estimateOneUsd, estimateSolveUsd, MAX_PAPER_PAGES, MAX_QUESTION_TEXT, solveOneQuestion, solvePastQuestions } from './pastQuestions.js'
 import { activeSubscription, getSubscription } from './subscriptions.js'
 
 export { sendJson }
@@ -62,6 +65,7 @@ export async function handleStudyGuideRequest(
     jobs = getDefaultJobs(),
     generate = generateStudyGuide,
     solve = solvePastQuestions,
+    solveOne = solveOneQuestion,
     enabled = aiGenerationEnabled(),
     runInBackground = waitUntil,
     getUser = getSessionUser,
@@ -77,7 +81,7 @@ export async function handleStudyGuideRequest(
 
   const user = await getUser(req)
   if (!user) return sendJson(res, 401, { error: 'Sign in with Google to generate a study pack.' })
-  if (body?.mode === 'solve') return startSolve(res, user, body, { store, meter, jobs, solve, runInBackground })
+  if (body?.mode === 'solve') return startSolve(res, user, body, { store, meter, jobs, solve, solveOne, runInBackground })
 
   const text = typeof body?.text === 'string' ? body.text.trim() : ''
   const fileName = typeof body?.fileName === 'string' ? body.fileName.slice(0, 200) : ''
@@ -117,18 +121,28 @@ export async function handleStudyGuideRequest(
 }
 
 // "Solve past questions": the paper's pages as pictures, charged like a pack.
-async function startSolve(res, user, body, { store, meter, jobs, solve, runInBackground }) {
+async function startSolve(res, user, body, { store, meter, jobs, solve, solveOne, runInBackground }) {
   const fileName = typeof body?.fileName === 'string' ? body.fileName.slice(0, 200) : ''
+  const single = body?.single === true
   const images = readImages(body?.images)
   if (images.error) return sendJson(res, 400, { error: images.error.replace('diagram pages', 'pages') })
-  if (images.length === 0) return sendJson(res, 400, { error: 'Add the pages of the paper first.' })
-  if (images.length > MAX_PAPER_PAGES) return sendJson(res, 400, { error: `Send up to ${MAX_PAPER_PAGES} pages at a time.` })
+  const text = single && typeof body?.text === 'string' ? body.text.trim() : ''
+  const focus = single && typeof body?.focus === 'string' ? body.focus.trim().slice(0, 100) : ''
+  if (single) {
+    if (images.length > 1) return sendJson(res, 400, { error: 'Send one photo of the question.' })
+    if (!images.length && !text) return sendJson(res, 400, { error: 'Add a photo of the question, or type it.' })
+    if (text.length > MAX_QUESTION_TEXT) return sendJson(res, 400, { error: `Questions can be up to ${MAX_QUESTION_TEXT} characters.` })
+  } else {
+    if (images.length === 0) return sendJson(res, 400, { error: 'Add the pages of the paper first.' })
+    if (images.length > MAX_PAPER_PAGES) return sendJson(res, 400, { error: `Send up to ${MAX_PAPER_PAGES} pages at a time.` })
+  }
 
   let slot, plan
   try {
     const subscription = activeSubscription(await getSubscription(store, user.id))
     plan = plansFromEnv()[subscription?.plan ?? 'free']
-    const expected = Math.max(1, Math.ceil(estimateSolveUsd(images.length, plan.fastModel) * nairaPerUsd()))
+    const usd = single ? estimateOneUsd(images.length > 0, plan.fastModel) : estimateSolveUsd(images.length, plan.fastModel)
+    const expected = Math.max(1, Math.ceil(usd * nairaPerUsd()))
     slot = await meter.reserveCost(user.id, subscription, expected)
   } catch (err) {
     console.error('[solve] Usage store failed:', err.message)
@@ -148,7 +162,9 @@ async function startSolve(res, user, body, { store, meter, jobs, solve, runInBac
     await slot.release().catch(() => {})
     return unavailable(res)
   }
-  const generate = ({ images, fileName, fast, signal, onCost }) => solve({ images, fileName, fast, signal, onCost })
+  const generate = single
+    ? ({ images, fast, signal, onCost }) => solveOne({ image: images[0], text, focus, fast, signal, onCost })
+    : ({ images, fileName, fast, signal, onCost }) => solve({ images, fileName, fast, signal, onCost })
   runInBackground(runJob({ jobId, startedAt, owner: user.id, text: '', fileName, images, slot, jobs, generate, theory: false, fast: plan.fastModel }))
   sendJson(res, 202, { jobId })
 }

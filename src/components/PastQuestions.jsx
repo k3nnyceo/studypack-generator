@@ -1,9 +1,10 @@
 import { ArrowLeft, BookMarked, Camera, CheckCircle2, FileQuestion, Lightbulb, Loader2, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { formatResetTime } from '../lib/billing.js'
-import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, updateSolved, waitForSolve } from '../lib/pastQuestions.js'
+import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, solveQuestion, updateSolved, waitForSolve } from '../lib/pastQuestions.js'
 import { fetchPaper } from '../lib/paperBank.js'
 import { BankPaperBar, BankSearch, ShareToBank } from './PaperBank.jsx'
+import SnapQuestion from './SnapQuestion.jsx'
 import NeoAvatar from './NeoAvatar.jsx'
 import SignIn from './SignIn.jsx'
 import { Rich } from './source/Blocks.jsx'
@@ -25,7 +26,9 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
   // shows as being solved straight away, and is waited for below.
   const [resume] = useState(pendingSolve)
   // null | { stage: 'pages' | 'solving', done?, total?, pages?, started }
-  const [status, setStatus] = useState(() => (resume ? { stage: 'solving', pages: resume.pages, started: resume.startedAt } : null))
+  const [status, setStatus] = useState(() => (resume ? { stage: 'solving', pages: resume.pages, single: resume.single, started: resume.startedAt } : null))
+  // What to add: one question (a photo or typed) or a whole paper.
+  const [mode, setMode] = useState('one')
   const [error, setError] = useState(null)
   const abort = useRef(null)
   const input = useRef(null)
@@ -59,6 +62,16 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
       const { fileName, images } = await paperPages(files, { onProgress: ({ done, total }) => setStatus({ stage: 'pages', done, total, started }) })
       setStatus({ stage: 'solving', pages: images.length, started })
       return solvePaper({ fileName, images, signal })
+    })
+  }
+
+  function solveOne({ file, text, focus }) {
+    const started = Date.now()
+    setStatus({ stage: file ? 'pages' : 'solving', single: true, done: 0, total: 0, started })
+    finish(async (signal) => {
+      const image = file ? (await paperPages([file])).images[0] : null
+      setStatus({ stage: 'solving', single: true, started })
+      return solveQuestion({ image, text, focus, signal })
     })
   }
 
@@ -140,6 +153,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
           setOpenId(null)
         }}
         footer={
+          !open.single && (
           <ShareToBank
             key={open.id}
             paper={open}
@@ -148,6 +162,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
             online={online}
             onShared={(bankId) => setPapers(updateSolved(open.id, { bankId }))}
           />
+          )
         }
       />
     )
@@ -160,18 +175,39 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-stone-900">Solve past questions</h1>
         <p className="mt-2 max-w-2xl text-stone-600">
           Snap or upload a past exam paper. Neo solves every question step by step, the way you’d write it in the exam, and tells you which of your packs to revise
-          each topic from. Or find papers your coursemates already solved in the past-paper bank.
+          each topic from. Stuck on just one question? Snap it. Or find papers your coursemates already solved in the past-paper bank.
         </p>
       </div>
 
-      <section className="card p-6 sm:p-8" aria-label="Add a paper">
+      <section className="card p-6 sm:p-8" aria-label="Add a question or paper">
+        {!status && signedIn && (
+          <div className="mx-auto mb-6 flex w-fit rounded-xl bg-stone-100 p-1" role="tablist" aria-label="What to solve">
+            {[
+              ['one', 'One question'],
+              ['paper', 'Whole paper'],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={mode === id}
+                onClick={() => setMode(id)}
+                className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition ${mode === id ? 'bg-white text-stone-900 shadow-card' : 'text-stone-500 hover:text-stone-800'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {status ? (
           <Working status={status} onCancel={() => abort.current?.abort()} />
         ) : !signedIn ? (
           <div className="space-y-3">
-            <p className="font-semibold text-stone-900">Sign in to have Neo solve your past questions</p>
+            <p className="font-semibold text-stone-900">Sign in to have Neo solve your questions</p>
             <div className="min-h-10">{authReady && <SignIn text="continue_with" />}</div>
           </div>
+        ) : mode === 'one' ? (
+          <SnapQuestion online={online} onSolve={solveOne} />
         ) : (
           <div className="flex flex-col items-center gap-4 text-center">
             <NeoAvatar className="size-14 text-2xl" />
@@ -197,10 +233,10 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
                 Take photos
               </Button>
             </div>
-            {!online && <p className="text-sm text-amber-700">You’re offline. Connect to have Neo solve a paper.</p>}
             <p className="text-xs text-stone-500">Each paper uses part of your plan’s allowance, like a study pack. Check Neo’s working against your notes.</p>
           </div>
         )}
+        {!status && signedIn && !online && <p className="mt-3 text-center text-sm text-amber-700">You’re offline. Connect to have Neo solve questions.</p>}
         {error && (
           <div className="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">
             <p>
@@ -219,7 +255,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
       {papers.length > 0 && (
         <section aria-labelledby="solved-heading" className="space-y-3">
           <h2 id="solved-heading" className="text-lg font-bold text-stone-900">
-            Your solved papers
+            Your solved questions
           </h2>
           <ul className="space-y-2">
             {papers.map((p) => (
@@ -235,7 +271,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-stone-900">{p.title}</span>
                     <span className="block truncate text-sm text-stone-500">
-                      {[p.course, `${p.questions.length} question${p.questions.length === 1 ? '' : 's'}`, savedDate.format(p.savedAt)].filter(Boolean).join(' · ')}
+                      {[p.course, p.single ? 'One question' : `${p.questions.length} question${p.questions.length === 1 ? '' : 's'}`, savedDate.format(p.savedAt)].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                 </button>
@@ -265,16 +301,26 @@ function Working({ status, onCancel }) {
       </div>
       <div>
         <p className="text-lg font-bold text-stone-900">
-          {status.stage === 'pages' ? 'Preparing the pages…' : seconds < 25 ? 'Neo is reading the paper…' : 'Neo is solving each question…'}
+          {status.single
+            ? status.stage === 'pages'
+              ? 'Preparing the photo…'
+              : 'Neo is solving your question…'
+            : status.stage === 'pages'
+              ? 'Preparing the pages…'
+              : seconds < 25
+                ? 'Neo is reading the paper…'
+                : 'Neo is solving each question…'}
         </p>
         <p className="mt-1 text-sm text-stone-500">
-          {status.stage === 'pages'
+          {status.single
+            ? `Usually 15–40 seconds · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+            : status.stage === 'pages'
             ? status.total
               ? `Page ${Math.min(status.done + 1, status.total)} of ${status.total}`
               : 'Opening the file'
             : `${status.pages} page${status.pages === 1 ? '' : 's'} · usually 1–3 minutes · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}
         </p>
-        <p className="mt-1 text-xs text-stone-500">You can lock your phone; come back to this screen to see the answers.</p>
+        <p className="mt-1 text-xs text-stone-500">You can lock your phone; come back to this screen to see {status.single ? 'the answer' : 'the answers'}.</p>
       </div>
       <Button size="sm" variant="ghost" onClick={onCancel}>
         Cancel
@@ -309,7 +355,9 @@ function Solved({ paper, entries, onOpenPack, onBack, onDelete, bar, footer }) {
         <Eyebrow>{paper.course || 'Past questions'}</Eyebrow>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">{paper.title}</h1>
         <p className="mt-1 text-sm text-stone-500">
-          {paper.questions.length} question{paper.questions.length === 1 ? '' : 's'}, solved by Neo. Try each one first, then check the working.
+          {paper.single
+            ? 'Solved by Neo. Try it yourself first, then check the working.'
+            : `${paper.questions.length} question${paper.questions.length === 1 ? '' : 's'}, solved by Neo. Try each one first, then check the working.`}
         </p>
       </div>
       {bar}

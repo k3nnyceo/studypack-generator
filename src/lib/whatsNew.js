@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-snap-question',
+    title: 'Stuck on one question? Snap it',
+    body: 'Take a photo of any question, from an assignment, a textbook or a past paper, or type it, and Neo solves it step by step in under a minute.',
+    cta: { label: 'Snap a question', view: 'solve' },
+  },
+  {
     id: '2026-12-listen',
     title: 'Listen to your study guide',
     body: 'Tap Listen on any module and your phone reads it aloud: summary, key points, definitions and worked examples, at the speed you like. Free, and it doesn’t use data.',

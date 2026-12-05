@@ -184,3 +184,95 @@ export function estimateSolveUsd(pages, fast = false) {
   const output = 3000 + questions * (/haiku/.test(model) ? 900 : 1500)
   return (input * price.input + output * price.output) / 1e6
 }
+
+// "Snap one question": a photo of one question (or several, with `focus`
+// saying which), or the question typed out, read and solved in one call, so
+// it's quicker and cheaper than a paper. Returns a solved paper with one
+// question and `single: true`.
+export const MAX_QUESTION_TEXT = 4000
+
+const SOLUTION_FIELDS = SOLUTIONS_SCHEMA.properties.solutions.items.properties
+const ONE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['found', 'course', 'number', 'question', 'marks', 'topic', 'steps', 'answer', 'tip'],
+  properties: {
+    found: { type: 'boolean', description: 'false if there is no question to solve (e.g. the photo shows something else, or is unreadable).' },
+    course: { type: 'string', description: 'The subject, e.g. "Physics" or "Engineering Mathematics", or the course code if shown.' },
+    number: { type: 'string', description: 'Its number if shown, e.g. "3b", else "".' },
+    question: { type: 'string', description: 'The question, word for word, with any data it gives. LaTeX for formulas.' },
+    marks: { type: 'string', description: 'The marks shown for it, e.g. "10 marks", or "".' },
+    topic: SOLUTION_FIELDS.topic,
+    steps: SOLUTION_FIELDS.steps,
+    answer: SOLUTION_FIELDS.answer,
+    tip: SOLUTION_FIELDS.tip,
+  },
+}
+
+function oneInstruction({ text, focus, hasImage }) {
+  const parts = []
+  if (hasImage) {
+    parts.push(
+      focus
+        ? `The picture above is a question a student wants solved. It may show several; solve only this one: "${focus}".`
+        : 'The picture above is a question a student wants solved. If it shows several questions, solve the main or first complete one.',
+    )
+    if (text) parts.push(`The student adds: ${text}`)
+  } else {
+    parts.push(`Solve this question:\n\n${text}`)
+  }
+  parts.push('Copy the question word for word, then solve it with full working, as the schema describes. If there is no question to solve, set found to false and leave the other fields short.')
+  return parts.join('\n\n')
+}
+
+export async function solveOneQuestion({ image, text = '', focus = '', signal, onCost, fast = false, client = getClient(), model = fast ? FAST_MODEL : MODEL }) {
+  if (!image && !text.trim()) throw new StudyGuideError('Add a photo of the question, or type it.', 400)
+  const started = Date.now()
+  const messages = []
+  const notes = image
+    ? [{ type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.data } }]
+    : [{ type: 'text', text: 'A student is asking Neo to solve one question.' }]
+  const instruction = oneInstruction({ text: text.trim(), focus: focus.trim(), hasImage: Boolean(image) })
+  try {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const { data, message } = await callClaude({ client, model, system: SYSTEM, notes, instruction, schema: ONE_SCHEMA, maxTokens: 16_000, effort: EFFORT, signal })
+        messages.push(message)
+        if (!data.found || !data.question?.trim()) {
+          throw new StudyGuideError(
+            image ? 'Neo couldn’t find a question in that photo. Try a closer, clearer photo of just the question.' : 'Neo couldn’t find a question to solve there.',
+            422,
+          )
+        }
+        const topic = (data.topic ?? '').trim()
+        return {
+          kind: 'solutions',
+          single: true,
+          title: topic ? topic[0].toUpperCase() + topic.slice(1) : 'Your question',
+          course: data.course ?? '',
+          fileName: '',
+          questions: [
+            { number: data.number || '1', question: data.question, marks: data.marks ?? '', topic, steps: data.steps ?? [], answer: data.answer ?? '', tip: data.tip ?? '' },
+          ],
+        }
+      } catch (err) {
+        const retryable = err instanceof StreamStalledError || /Unexpected event order|terminated|ECONNRESET|socket hang up/i.test(err.message)
+        if (!retryable || attempt > 1 || signal?.aborted) throw err
+        console.warn(`[solve-one] failed (${err.message}); retrying`)
+      }
+    }
+  } finally {
+    const cost = costOf(messages)
+    onCost?.(cost)
+    console.log(`[solve-one] model=${model} image=${Boolean(image)} cost≈${cost === null ? 'unknown' : `$${cost.toFixed(3)}`} time=${((Date.now() - started) / 1000).toFixed(1)}s`)
+  }
+}
+
+// Expected cost of one question: the photo (or text) once, and the working.
+export function estimateOneUsd(hasImage, fast = false) {
+  const model = fast ? FAST_MODEL : MODEL
+  const price = PRICING[priceKey(model)] ?? { input: 3, output: 15 }
+  const input = (hasImage ? 1600 : 0) + 1500
+  const output = /haiku/.test(model) ? 2500 : 4000
+  return (input * price.input + output * price.output) / 1e6
+}

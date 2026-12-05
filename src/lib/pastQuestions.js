@@ -3,7 +3,7 @@
 // (server/pastQuestions.js, through /api/study-guide with mode 'solve'), and
 // solved papers are kept on this device:
 //   studypack.solved.v1 = [{ id, savedAt, title, course, fileName, questions,
-//   bankId? }] (bankId: the paper's id in the past-paper bank, once shared or
+//   single?, bankId? }] (single: one snapped or typed question) (bankId: the paper's id in the past-paper bank, once shared or
 //   saved from it, src/lib/paperBank.js)
 // newest first. Each question is { number, question, marks, topic, steps,
 // answer, tip }.
@@ -64,7 +64,7 @@ async function call(url, options) {
 }
 
 // A paper being solved, so a reload (or a phone unloading the page) picks it
-// back up: { jobId, fileName, pages, startedAt }.
+// back up: { jobId, fileName, pages, single?, startedAt }.
 const PENDING_KEY = 'studypack.solving.v1'
 export function pendingSolve(storage = globalThis.localStorage) {
   try {
@@ -105,6 +105,20 @@ export async function solvePaper({ fileName, images, signal }) {
     signal,
   })
   const job = { jobId, fileName, pages: images.length, startedAt: Date.now() }
+  setPending(job)
+  return waitForSolve(job, { signal })
+}
+
+// Solves one question: a photo (`image`, from paperPages), or `text` typed
+// out; `focus` names which question if the photo shows several.
+export async function solveQuestion({ image, text = '', focus = '', signal }) {
+  const { jobId } = await call('/api/study-guide', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'solve', single: true, images: image ? [image] : [], text, focus }),
+    signal,
+  })
+  const job = { jobId, fileName: '', pages: image ? 1 : 0, single: true, startedAt: Date.now() }
   setPending(job)
   return waitForSolve(job, { signal })
 }
