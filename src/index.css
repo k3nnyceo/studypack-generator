@@ -298,3 +298,13 @@ html.dark {
     animation: none;
   }
 }
+
+/* Listen mode (src/components/ListenPlayer.jsx): Ask Neo moves up above the player. */
+html[data-listening] .ask-neo-fab {
+  bottom: calc(14rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  html[data-listening] .ask-neo-fab {
+    bottom: 10.5rem;
+  }
+}

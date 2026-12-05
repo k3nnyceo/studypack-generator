@@ -1,11 +1,15 @@
-import { BookMarked, CircleCheck, Eye, EyeOff, Lightbulb, ListOrdered, Target } from 'lucide-react'
+import { AudioLines, BookMarked, CircleCheck, Eye, EyeOff, Headphones, Lightbulb, ListOrdered, Target } from 'lucide-react'
 import { useContext, useEffect, useState } from 'react'
 import { SourceContext } from '../lib/sourceContext.js'
+import { useListen } from '../lib/useListen.js'
+import ListenPlayer from './ListenPlayer.jsx'
 import SourceLink from './SourceLink.jsx'
 import { Badge } from './ui.jsx'
 
 export default function StudyGuide({ guide }) {
   const active = useActiveModule(guide.modules.length)
+  // Listen mode: the guide read aloud (null where the browser can't speak).
+  const listen = useListen(guide)
 
   return (
     <div className="lg:grid lg:grid-cols-[15rem_1fr] lg:gap-10">
@@ -44,9 +48,16 @@ export default function StudyGuide({ guide }) {
 
       <div className="min-w-0 space-y-8">
         {guide.modules.map((module, i) => (
-          <Module key={i} module={module} number={i + 1} />
+          <Module
+            key={i}
+            module={module}
+            number={i + 1}
+            listening={listen?.state?.module === i && !listen.state.finished}
+            onListen={listen ? () => listen.start(i) : null}
+          />
         ))}
       </div>
+      {listen && <ListenPlayer listen={listen} guide={guide} />}
     </div>
   )
 }
@@ -72,7 +83,7 @@ function useActiveModule(count) {
   return active
 }
 
-function Module({ module, number }) {
+function Module({ module, number, listening, onListen }) {
   const { source } = useContext(SourceContext)
   return (
     <section id={`module-${number}`} className="card scroll-mt-24 p-6 sm:p-8">
@@ -81,6 +92,23 @@ function Module({ module, number }) {
           {String(number).padStart(2, '0')}
         </span>
         {source ? <SourceLink chip sourceRange={module.sourceRange} /> : module.sourceRange && <Badge>{module.sourceRange}</Badge>}
+        {onListen &&
+          (listening ? (
+            <span className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-600 px-3 text-sm font-semibold text-white">
+              <AudioLines className="size-4 animate-pulse" aria-hidden />
+              Listening
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={onListen}
+              className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-50 px-3 text-sm font-semibold text-brand-700 ring-1 ring-brand-100 transition hover:bg-brand-100 active:scale-95"
+              aria-label={`Listen to module ${number}`}
+            >
+              <Headphones className="size-4" aria-hidden />
+              Listen
+            </button>
+          ))}
       </div>
       <h2 className="mt-4 text-2xl font-bold tracking-tight text-balance text-stone-900">{module.title}</h2>
 
