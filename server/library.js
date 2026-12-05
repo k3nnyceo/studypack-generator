@@ -10,6 +10,7 @@
 //   ?push=1           daily reminders on this device: see below
 //   ?weekly=1         the weekly progress email: see below
 //   ?bank=1           the past-paper bank, open to everyone (server/paperBank.js)
+//   ?class=…          class leaderboards (server/classes.js)
 //   ?cron=daily       the daily run (Vercel cron): reminders, and on Sundays
 //                     the weekly emails (server/reminders.js, weeklyEmail.js)
 //
@@ -29,6 +30,7 @@ import { checkUnsubscribe, isSunday, sendWeeklyEmails } from './weeklyEmail.js'
 import { emailProvider } from './email.js'
 import { validateStudyGuide } from '../src/lib/studyGuideFormat.js'
 import { bankStoreFromEnv, handleBank } from './paperBank.js'
+import { classStoreFromEnv, handleClasses } from './classes.js'
 
 export const MAX_PACKS = 300
 // A generated pack is ~30–60 KB; this leaves room for long hand-written ones.
@@ -131,7 +133,13 @@ function getBankStore() {
   return defaultBankStore
 }
 
-export async function handleLibraryRequest(req, res, body, { store = getDefaultStore(), bankStore, getUser = getSessionUser, env = process.env, send } = {}) {
+let defaultClassStore
+function getClassStore() {
+  if (defaultClassStore === undefined) defaultClassStore = classStoreFromEnv()
+  return defaultClassStore
+}
+
+export async function handleLibraryRequest(req, res, body, { store = getDefaultStore(), bankStore, classStore, getUser = getSessionUser, env = process.env, send } = {}) {
   const params = new URL(req.url, 'http://localhost').searchParams
   if (params.get('cron') === 'daily' || params.get('cron') === 'reminders') return handleDailyRun(req, res, store, env, send)
   if (params.get('weekly') === 'stop') return handleUnsubscribe(req, res, params, store, env)
@@ -144,6 +152,7 @@ export async function handleLibraryRequest(req, res, body, { store = getDefaultS
   }
 
   if (params.has('progress')) return handleProgress(req, res, user, body, store)
+  if (params.has('class')) return handleClasses(req, res, params, body, { store: classStore ?? getClassStore(), library: store, user })
   if (params.has('push')) return handlePush(req, res, user, body, store, env)
   if (params.has('weekly')) return handleWeekly(req, res, user, body, store, env)
   const id = params.get('id')

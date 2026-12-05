@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-classes',
+    title: 'Class leaderboards',
+    body: 'Start a class for your course, share the link in your class group, and see who studies most each week. Focus time, quizzes and flashcards all earn points.',
+    cta: { label: 'Start a class', view: 'class' },
+  },
+  {
     id: '2026-12-snap-question',
     title: 'Stuck on one question? Snap it',
     body: 'Take a photo of any question, from an assignment, a textbook or a past paper, or type it, and Neo solves it step by step in under a minute.',

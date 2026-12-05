@@ -121,41 +121,50 @@ export function applyProgress(storage, progress, userId) {
 // the screen, every couple of minutes, and as it's hidden (so closing the
 // app straight after studying still uploads). Screens pick the changes up
 // through `storage` events.
+// Uploads this device's progress and takes back the account's. The signed-in
+// account is set by useProgressSync; with none, it does nothing. Resolves once
+// done (or failed), so a screen can sync before reading boards built from it.
+let syncUser = null
+let running = null
+export function syncProgressNow({ leaving = false } = {}) {
+  if (!syncUser) return Promise.resolve()
+  if (running) return running
+  const userId = syncUser
+  running = (async () => {
+    const upload = buildUpload(localStorage)
+    if (!upload) return
+    try {
+      const body = JSON.stringify({ upload })
+      const res = await fetch('/api/library?progress=1', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        cache: 'no-store',
+        keepalive: leaving && body.length < KEEPALIVE_MAX_BYTES,
+      })
+      const data = res.ok ? await res.json().catch(() => null) : null
+      if (syncUser !== userId || !data?.progress) return
+      for (const key of applyProgress(localStorage, data.progress, userId)) window.dispatchEvent(new StorageEvent('storage', { key }))
+    } catch {
+      // Offline: the next sync sends it all again.
+    }
+  })().finally(() => {
+    running = null
+  })
+  return running
+}
+
 export function useProgressSync(user) {
   const userId = user?.id ?? null
   useEffect(() => {
     if (!userId) return
-    let busy = false
-    let stopped = false
-    async function sync({ leaving = false } = {}) {
-      if (busy) return
-      const upload = buildUpload(localStorage)
-      if (!upload) return
-      busy = true
-      try {
-        const body = JSON.stringify({ upload })
-        const res = await fetch('/api/library?progress=1', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body,
-          cache: 'no-store',
-          keepalive: leaving && body.length < KEEPALIVE_MAX_BYTES,
-        })
-        const data = res.ok ? await res.json().catch(() => null) : null
-        if (stopped || !data?.progress) return
-        for (const key of applyProgress(localStorage, data.progress, userId)) window.dispatchEvent(new StorageEvent('storage', { key }))
-      } catch {
-        // Offline: the next sync sends it all again.
-      } finally {
-        busy = false
-      }
-    }
-    sync()
-    const onVisibility = () => sync({ leaving: document.visibilityState === 'hidden' })
-    const timer = setInterval(() => document.visibilityState === 'visible' && sync(), SYNC_EVERY_MS)
+    syncUser = userId
+    syncProgressNow()
+    const onVisibility = () => syncProgressNow({ leaving: document.visibilityState === 'hidden' })
+    const timer = setInterval(() => document.visibilityState === 'visible' && syncProgressNow(), SYNC_EVERY_MS)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      stopped = true
+      syncUser = null
       clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisibility)
     }

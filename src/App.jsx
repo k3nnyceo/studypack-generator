@@ -36,6 +36,8 @@ import { captureReferral } from './lib/referral.js'
 import { packLabel, shareUrl, streakMessage, streakUrl, takePackParam, useInviteCode } from './lib/shareLinks.js'
 import { fetchShared, listShared, removeShared, sharePack } from './lib/shared.js'
 import { takePaperParam } from './lib/paperBank.js'
+import { takeClassParam } from './lib/classes.js'
+import ClassCard from './components/ClassCard.jsx'
 import { buildFlashcards } from './lib/flashcards.js'
 import { generateStudyGuide, getPendingJobs, resumePendingJob } from './lib/generateStudyGuide.js'
 import { parseDocument, ScannedPdfError, validateFile } from './lib/parseDocument.js'
@@ -65,6 +67,7 @@ const SourceSheet = lazy(() => import('./components/source/SourceSheet.jsx'))
 const AskPanel = lazy(() => import('./components/AskPanel.jsx'))
 // "Solve past questions" loads the first time it's opened.
 const PastQuestions = lazy(() => import('./components/PastQuestions.jsx'))
+const ClassBoard = lazy(() => import('./components/ClassBoard.jsx'))
 
 // How many parts of a long lecture are written at the same time when they're
 // all made at once. Each part is several Claude calls, so more would risk
@@ -86,19 +89,21 @@ captureReferral()
 const linkedPack = takePackParam()
 // A shared past paper (?paper=<id>) opens on the Past questions screen.
 const linkedPaper = takePaperParam()
+// A class invite (?class=<id>) opens that class's leaderboard.
+const linkedClass = takeClassParam()
 
 // Each screen has its own address (#/library, #/plans, …) and history entry,
 // so the browser's Back and Forward buttons (and Android's back gesture) move
 // between screens. Study screens need a pack in memory, so after a reload
 // they fall back to the home page.
-const VIEWS = ['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve', 'notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress']
+const VIEWS = ['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve', 'class', 'notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress']
 const NEEDS_PACK = ['notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress']
 const viewFromUrl = () => {
   const view = window.location.hash.replace(/^#\/?/, '')
   return VIEWS.includes(view) ? view : 'home'
 }
 const urlFor = (view) => (view === 'home' ? window.location.pathname + window.location.search : `#/${view}`)
-const initialView = paymentReturn ? 'plans' : linkedPack ? 'explore' : linkedPaper ? 'solve' : NEEDS_PACK.includes(viewFromUrl()) ? 'home' : viewFromUrl()
+const initialView = paymentReturn ? 'plans' : linkedPack ? 'explore' : linkedPaper ? 'solve' : linkedClass ? 'class' : NEEDS_PACK.includes(viewFromUrl()) ? 'home' : viewFromUrl()
 window.history.replaceState({ view: initialView }, '', urlFor(initialView))
 
 export default function App() {
@@ -111,6 +116,8 @@ export default function App() {
 
   const [guide, setGuide] = useState(null)
   const [paperLink, setPaperLink] = useState(linkedPaper) // opened once, then forgotten
+  const [classLink, setClassLink] = useState(linkedClass) // likewise
+  const forgetClassLink = useCallback(() => setClassLink(null), [])
   const [activeEntryId, setActiveEntryId] = useState(null) // library entry currently open
   const auth = useAuth()
   const library = useLibrary(auth.user, { onSessionExpired: auth.expire })
@@ -840,6 +847,7 @@ export default function App() {
                   </>
                 ) : null
               }
+              classes={auth.user ? <ClassCard onOpen={() => navigate('class')} /> : null}
               plan={
                 <ExamPlan
                   exams={exams}
@@ -962,6 +970,23 @@ export default function App() {
                   onOpenPack={openFromLibrary}
                   paperId={paperLink}
                   onPaperOpened={() => setPaperLink(null)}
+                />
+              </Suspense>
+            </LoadBoundary>
+          )}
+
+          {view === 'class' && (
+            <LoadBoundary onClose={() => navigate('home')}>
+              <Suspense fallback={null}>
+                <ClassBoard
+                  user={auth.user}
+                  authReady={auth.ready}
+                  online={online}
+                  entries={library.entries}
+                  linkId={classLink}
+                  onLinkUsed={forgetClassLink}
+                  onAddPack={(classGuide) => loadGuide(classGuide, 'Class pack')}
+                  onOpenPack={openFromLibrary}
                 />
               </Suspense>
             </LoadBoundary>

@@ -1,0 +1,60 @@
+// Class leaderboards on the device (server/classes.js, through
+// /api/library?class=…): starting and joining classes, the weekly board, the
+// class pack, and ?class=<id> invite links.
+import { CLASS_ID } from './classBoard.js'
+
+async function call(query, options = {}) {
+  let res
+  try {
+    res = await fetch(`/api/library?class=${query}`, { cache: 'no-store', ...options })
+  } catch {
+    throw new Error('Couldn’t reach StudyPack. Check your connection and try again.')
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data) throw Object.assign(new Error(data?.error || `Something went wrong (${res.status}). Please try again.`), { status: res.status })
+  return data
+}
+const post = (query, body = {}) => call(query, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+// [{ id, name, ownerName, pack, members, isOwner, place, points }]
+export const myClasses = async () => (await call('1')).classes
+// { class: { …, isOwner, isMember, myName }, board?, week?, lastWeek? }
+export const openClass = (id) => call(encodeURIComponent(id))
+export const classPack = async (id) => (await call(`${encodeURIComponent(id)}&pack=1`)).guide
+export const startClass = async ({ name, displayName, packId }) => (await post('1', { name, displayName, packId: packId || undefined })).class
+export const joinClass = (id, displayName) => post(`${encodeURIComponent(id)}&join=1`, { displayName })
+export const leaveClass = (id) => post(`${encodeURIComponent(id)}&leave=1`)
+export const removeMember = (id, mid) => post(`${encodeURIComponent(id)}&remove=${encodeURIComponent(mid)}`)
+export const deleteClass = (id) => post(`${encodeURIComponent(id)}&delete=1`)
+
+export const classUrl = (id) => `${window.location.origin}/?class=${id}&ref=class`
+export const inviteText = (name) => `Join our StudyPack class “${name}”: see who studies most this week. Focus time, quizzes and flashcards all earn points.`
+
+// A ?class=<id> link: taken out of the address and returned, once.
+export function takeClassParam() {
+  const url = new URL(window.location.href)
+  const id = url.searchParams.get('class')
+  if (id === null) return null
+  url.searchParams.delete('class')
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  return CLASS_ID.test(id) ? id : null
+}
+
+// The name each account goes by on boards, remembered on this device.
+const NAME_KEY = 'studypack.className.v1'
+function readNames() {
+  try {
+    const names = JSON.parse(localStorage.getItem(NAME_KEY) ?? '{}')
+    return names && typeof names === 'object' ? names : {}
+  } catch {
+    return {}
+  }
+}
+export const savedName = (userId, fallback = '') => readNames()[userId] ?? fallback
+export function rememberName(userId, name) {
+  try {
+    localStorage.setItem(NAME_KEY, JSON.stringify({ ...readNames(), [userId]: name }))
+  } catch {
+    // Storage blocked: they type it again next time.
+  }
+}
