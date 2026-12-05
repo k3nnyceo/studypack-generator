@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-why-wrong',
+    title: 'Got a quiz question wrong? Ask why',
+    body: 'Tap “Why was I wrong?” under a wrong answer and Neo explains the mix-up from your own notes, with the page to look at and a line to help you remember.',
+  },
+  {
     id: '2026-12-paper-bank',
     title: 'The past-paper bank',
     body: 'Find past papers your coursemates already solved with Neo: search your course code. Solved one yourself? Share it so the next class can find it.',

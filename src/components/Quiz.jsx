@@ -5,6 +5,7 @@ import FilterChip from './FilterChip.jsx'
 import RateCard from './RateCard.jsx'
 import ShareMenu from './ShareMenu.jsx'
 import SourceLink from './SourceLink.jsx'
+import WhyWrong from './WhyWrong.jsx'
 import { scoreMessage } from '../lib/shareLinks.js'
 import { Button } from './ui.jsx'
 
@@ -16,7 +17,8 @@ const LETTERS = 'ABCDEFGHIJ'
 // `practice` ({ moduleIndex, ids, title, nonce }), from Progress, starts a
 // round on one topic with those questions, in that order (missed first).
 // Exam results go to `onExamResults([{ id, correct }])`.
-export default function Quiz({ questions, modules, answers, onAnswer, onClearAnswers, onStudied, practice, onPracticeStarted, onExamResults, share, canRate }) {
+// `neo` (when AI is on) lets Neo explain a wrong answer: see WhyWrong.jsx.
+export default function Quiz({ questions, modules, answers, onAnswer, onClearAnswers, onStudied, practice, onPracticeStarted, onExamResults, share, canRate, neo }) {
   const [moduleFilter, setModuleFilter] = useState('all')
   const [retryIds, setRetryIds] = useState(null) // Set of ids during a "retry incorrect" or practice round, in order
   const [practiceTitle, setPracticeTitle] = useState(null)
@@ -196,7 +198,7 @@ export default function Quiz({ questions, modules, answers, onAnswer, onClearAns
             incorrect={incorrect.length}
           />
 
-          <QuestionCard key={question.id} question={question} answer={answer} onChoose={choose} />
+          <QuestionCard key={question.id} question={question} answer={answer} onChoose={choose} neo={neo} />
 
           <div className="flex items-center justify-between gap-4">
             <Button onClick={() => go(-1)} disabled={index === 0} icon={ArrowLeft}>
@@ -249,7 +251,7 @@ function ProgressBar({ label, total, correct, incorrect }) {
   )
 }
 
-function QuestionCard({ question, answer, onChoose }) {
+function QuestionCard({ question, answer, onChoose, neo }) {
   return (
     <div className="animate-card-next rounded-3xl bg-white p-6 shadow-elevated ring-1 ring-stone-200/80 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -286,14 +288,14 @@ function QuestionCard({ question, answer, onChoose }) {
         ))}
       </ul>
 
-      {answer && <Feedback question={question} answer={answer} />}
+      {answer && <Feedback question={question} answer={answer} neo={neo} />}
     </div>
   )
 }
 
 // Shown the moment an option is picked: verdict, the explanation, and for
 // generated questions what each wrong option actually means.
-function Feedback({ question, answer }) {
+function Feedback({ question, answer, neo }) {
   const correctOption = question.options[question.correctIndex]
   const otherNotes = question.options
     .map((option, i) => ({ option, note: question.optionNotes[i], chosen: option === answer.selected }))
@@ -331,6 +333,7 @@ function Feedback({ question, answer }) {
           ))}
         </dl>
       )}
+      {!answer.correct && neo && <WhyWrong question={question} answer={answer} neo={neo} />}
     </div>
   )
 }

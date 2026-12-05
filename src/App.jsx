@@ -1071,6 +1071,22 @@ export default function App() {
                   onExamResults={quizResults.record}
                   share={{ label: packLabel(guide), url: shareUrl({ packId: sharedGuideId, ref: inviteCode ?? 'share-score' }) }}
                   canRate={Boolean(auth.user)}
+                  neo={
+                    AI_GENERATION_ENABLED
+                      ? {
+                          guide,
+                          signedIn: Boolean(auth.user),
+                          authReady: auth.ready,
+                          online,
+                          canUpgrade: Boolean(billing.billing?.paymentsEnabled) && billing.billing?.plan !== 'max',
+                          onOpenPlans: () => navigate('plans'),
+                          onAskMore: (text) => {
+                            setAskPrefill({ text, nonce: Date.now() })
+                            setAskOpen(true)
+                          },
+                        }
+                      : null
+                  }
                 />
               )}
               {view === 'progress' && (
