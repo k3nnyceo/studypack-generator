@@ -2,8 +2,10 @@
 // (src/lib/reminders.js), sent once a day by a Vercel cron (vercel.json) to
 // /api/library?cron=daily. Each message is built from the student's
 // synced progress (src/lib/progressSync.js): flashcards due, exams in the
-// next two weeks, and a streak that ends tonight. Nobody gets one on a day
-// they've already studied, or when there's nothing to say.
+// next two weeks, a streak that ends tonight, and news from their class
+// leaderboards (server/classes.js: who came top last week, who passed them,
+// how close the next place is). Nobody gets one on a day they've already
+// studied, or when there's nothing to say. One a day at most.
 //
 // Needs VAPID keys (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY; make them with
 // `node scripts/vapid-keys.js`) and CRON_SECRET, which Vercel sends with each
@@ -22,11 +24,13 @@ export const vapidFromEnv = (env = process.env) =>
     ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT || env.SITE_URL || 'https://studypack-generator.vercel.app' }
     : null
 
-// { title, body } for today, or null when there's nothing worth a nudge.
+// { title, body, url? } for today, or null when there's nothing worth a nudge.
 // `fingerprints` are the packs in the student's library, so flashcards from
-// deleted packs don't count.
-export function reminderFor({ progress, fingerprints, now = Date.now() }) {
-  if (!progress) return null
+// deleted packs don't count. `nudge` is the class news (classNudge), if any:
+// an exam comes first, then last week's result or being passed, then a streak
+// at risk, then being close to the next place, then due flashcards.
+export function reminderFor({ progress, fingerprints, now = Date.now(), nudge = null }) {
+  if (!progress) return nudge
   const today = lagosDay(now)
   const streak = progress.streak
   if (streak?.last === today) return null
@@ -46,7 +50,9 @@ export function reminderFor({ progress, fingerprints, now = Date.now() }) {
     if (streakAtRisk) parts.push(`and keep your ${streak.count}-day streak`)
     return { title: `${examLabel(exam.course)} exam ${when(exam)}`, body: `${parts.join(' ')}.` }
   }
+  if (nudge && nudge.kind !== 'close') return { title: nudge.title, body: nudge.body, url: nudge.url }
   if (streakAtRisk) return { title: `Keep your ${streak.count}-day streak`, body: due ? `${cards}. A few minutes is enough.` : 'A few minutes of study keeps it going.' }
+  if (nudge) return { title: nudge.title, body: nudge.body, url: nudge.url }
   if (due >= 5) return { title: cards, body: 'Review them now, while they’re easy to remember.' }
   return null
 }
@@ -60,8 +66,9 @@ export function withDevice(devices = [], subscription, now = Date.now()) {
 export const isSubscription = (s) =>
   typeof s?.endpoint === 'string' && /^https:\/\//.test(s.endpoint) && s.endpoint.length < 1000 && typeof s.keys?.p256dh === 'string' && typeof s.keys?.auth === 'string'
 
-// The daily run. Returns { students, sent, removed }.
-export async function sendReminders({ store, vapid, send = defaultSender(vapid), now = Date.now() }) {
+// The daily run. Returns { students, sent, removed }. `nudgeFor(user)` gives
+// a student's class news (classNudge), if classes are set up.
+export async function sendReminders({ store, vapid, send = defaultSender(vapid), now = Date.now(), nudgeFor = async () => null }) {
   const users = await store.pushUsers()
   let sent = 0
   let removed = 0
@@ -72,9 +79,11 @@ export async function sendReminders({ store, vapid, send = defaultSender(vapid),
           const devices = await store.getPush(user)
           if (!devices?.length) return void (await store.setPush(user, []))
           const [progress, entries] = await Promise.all([store.getProgress(user), store.list(user)])
-          const message = reminderFor({ progress, fingerprints: new Set(entries.map((e) => e.fingerprint)), now })
+          // Studied today: no reminder, so no need to look at their classes.
+          const nudge = progress?.streak?.last === lagosDay(now) ? null : await nudgeFor(user).catch(() => null)
+          const message = reminderFor({ progress, fingerprints: new Set(entries.map((e) => e.fingerprint)), now, nudge })
           if (!message || !(await store.markReminded(user, lagosDay(now)))) return
-          const payload = JSON.stringify({ ...message, url: '/#/today' })
+          const payload = JSON.stringify({ ...message, url: message.url ?? '/#/today' })
           const gone = []
           for (const device of devices) {
             try {

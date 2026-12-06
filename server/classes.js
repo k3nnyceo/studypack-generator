@@ -18,7 +18,8 @@
 // Boards show the name each student chose, never an email. In Upstash:
 // studypack:class:<id> (the class), …:<id>:members (hash of user id ->
 // { mid, name, joinedAt }), …:<id>:pack (the pack's guide), …:<id>:board
-// (the board, cached briefly), studypack:classes:<user> (set of class ids).
+// (the board, cached briefly), …:<id>:places (yesterday's places, for the
+// daily nudges below), studypack:classes:<user> (set of class ids).
 import { randomBytes } from 'node:crypto'
 import { sendJson } from './http.js'
 import { isDeployed, redisFromEnv } from './usageLimits.js'
@@ -42,7 +43,7 @@ export function upstashClassStore(redis) {
     getClass: (id) => redis.get(key(id)),
     putClass: (c) => redis.set(key(c.id), c),
     async deleteClass(id) {
-      await redis.del(key(id), key(id, ':members'), key(id, ':pack'), key(id, ':board'))
+      await redis.del(key(id), key(id, ':members'), key(id, ':pack'), key(id, ':board'), key(id, ':places'))
     },
     members: async (id) => (await redis.hgetall(key(id, ':members'))) ?? {},
     memberCount: (id) => redis.hlen(key(id, ':members')),
@@ -61,6 +62,8 @@ export function upstashClassStore(redis) {
     getBoard: (id) => redis.get(key(id, ':board')),
     setBoard: (id, board) => redis.set(key(id, ':board'), board, { ex: BOARD_TTL_S }),
     clearBoard: (id) => redis.del(key(id, ':board')),
+    getPlaces: (id) => redis.get(key(id, ':places')),
+    setPlaces: (id, places) => redis.set(key(id, ':places'), places, { ex: 8 * 24 * 60 * 60 }),
   }
 }
 
@@ -69,6 +72,7 @@ export function memoryClassStore() {
   const members = new Map()
   const packs = new Map()
   const boards = new Map()
+  const places = new Map()
   const joined = new Map()
   const list = (id) => members.get(id) ?? members.set(id, new Map()).get(id)
   const of = (user) => joined.get(user) ?? joined.set(user, new Set()).get(user)
@@ -80,6 +84,7 @@ export function memoryClassStore() {
       members.delete(id)
       packs.delete(id)
       boards.delete(id)
+      places.delete(id)
     },
     members: async (id) => Object.fromEntries(list(id)),
     memberCount: async (id) => list(id).size,
@@ -95,9 +100,14 @@ export function memoryClassStore() {
     userClasses: async (user) => [...of(user)],
     getPack: async (id) => packs.get(id) ?? null,
     setPack: async (id, guide) => void packs.set(id, guide),
-    getBoard: async (id) => boards.get(id) ?? null,
-    setBoard: async (id, board) => void boards.set(id, board),
+    getBoard: async (id) => {
+      const saved = boards.get(id)
+      return saved && Date.now() - saved.at < BOARD_TTL_S * 1000 ? saved.board : null
+    },
+    setBoard: async (id, board) => void boards.set(id, { board, at: Date.now() }),
     clearBoard: async (id) => void boards.delete(id),
+    getPlaces: async (id) => places.get(id) ?? null,
+    setPlaces: async (id, value) => void places.set(id, value),
   }
 }
 
@@ -124,12 +134,15 @@ export async function buildBoard(store, library, c, now = Date.now()) {
   const board = {
     week: { start: thisWeek.start, end: thisWeek.end },
     rows: rank(rows.map((r) => ({ user: r.user, mid: r.mid, name: r.name, ...r.now }))),
-    lastWeek: rank(rows.map((r) => ({ user: r.user, name: r.name, points: r.last.points }))).filter((r) => r.place === 1 && r.points > 0).map((r) => ({ name: r.name, points: r.points })),
+    last: rank(rows.map((r) => ({ user: r.user, name: r.name, points: r.last.points }))),
     at: now,
   }
   await store.setBoard(c.id, board)
   return board
 }
+
+// Last week's top (several if tied), or none if nobody scored.
+const winners = (rows = []) => rows.filter((r) => r.place === 1 && r.points > 0).map((r) => ({ name: r.name, points: r.points }))
 
 const summary = (c, count) => ({ id: c.id, name: c.name, ownerName: c.ownerName, pack: c.pack ?? null, members: count, createdAt: c.createdAt })
 
@@ -162,7 +175,7 @@ export async function handleClasses(req, res, params, body, { store, library, us
         class: info,
         week: board.week,
         board: board.rows.map(({ user: id, ...row }) => ({ ...row, me: id === user.id })),
-        lastWeek: board.lastWeek,
+        lastWeek: winners(board.last),
       })
     }
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' })
@@ -248,4 +261,76 @@ async function create(res, store, library, user, body, now) {
   await store.putClass(c)
   await store.addMember(c.id, user.id, { mid: newId(), name: displayName, joinedAt: now })
   return sendJson(res, 200, { class: summary(c, 1) })
+}
+
+// The daily nudge about a student's classes, for the study reminder
+// (server/reminders.js), or null. `run` is a Map shared by one daily run, so
+// each class's board is read, and its places saved, once.
+//   Mondays: how last week ended ("Chiamaka came top…", "You came top…").
+//   Other days: someone passed them since yesterday's run, or they're a few
+//   points behind the next place up.
+// kind is 'week', 'passed' or 'close', for the reminder to rank against its own.
+export const CLOSE_POINTS = 25
+export async function classNudge({ store, library, user, now = Date.now(), run = new Map() }) {
+  if (!store) return null
+  const ids = await store.userClasses(user).catch(() => [])
+  const monday = weekRange(now).days[0] === new Date(now + 60 * 60 * 1000).toISOString().slice(0, 10)
+  const found = []
+  for (const id of ids) {
+    if (!run.has(id)) run.set(id, loadForRun(store, library, id, now))
+    const info = await run.get(id)
+    if (!info) continue
+    const { c, board, before } = info
+    const url = '/#/class'
+    if (monday) {
+      const top = winners(board.last)
+      const mine = board.last.find((r) => r.user === user)
+      if (!top.length) continue
+      if (mine?.place === 1 && mine.points > 0) {
+        found.push({ kind: 'week', score: 0, title: `You came top in ${c.name} last week! 🏆`, body: `${mine.points} points. A new table starts today: keep your crown.`, url })
+      } else {
+        const who = top.map((w) => w.name).join(' & ')
+        const body = mine?.points > 0 ? `You finished #${mine.place} of ${board.last.length}. A new table starts today: your chance to win it.` : 'A new table starts today: your chance to win it.'
+        found.push({ kind: 'week', score: mine?.place ?? 99, title: `${who} came top in ${c.name} last week`, body, url })
+      }
+      continue
+    }
+    const me = board.rows.find((r) => r.user === user)
+    if (!me) continue
+    const above = board.rows.filter((r) => r.points > me.points).at(-1)
+    if (!above) continue
+    const gap = above.points - me.points
+    const was = before?.[user]
+    if (was && me.place > was) {
+      // Who's now above them that wasn't before: the nearest one.
+      const passer = board.rows.filter((r) => r.points > me.points && (before[r.user] ?? 999) >= was).at(-1)
+      if (passer) {
+        found.push({ kind: 'passed', score: gap, title: `${passer.name} passed you in ${c.name}`, body: `You’re #${me.place} now, ${gap} point${gap === 1 ? '' : 's'} behind ${above.name}. A short session gets you back.`, url })
+        continue
+      }
+    }
+    if (gap <= CLOSE_POINTS) {
+      found.push({ kind: 'close', score: gap, title: `${gap} point${gap === 1 ? '' : 's'} behind ${above.name} in ${c.name}`, body: `You’re #${me.place}. One focus session or a quick quiz puts you ahead.`, url })
+    }
+  }
+  const order = { week: 0, passed: 1, close: 2 }
+  found.sort((a, b) => order[a.kind] - order[b.kind] || a.score - b.score)
+  if (!found.length) return null
+  const { score: _score, ...nudge } = found[0]
+  return nudge
+}
+
+// A class's board for a daily run, with the places saved at the last run,
+// then today's places saved for tomorrow.
+async function loadForRun(store, library, id, now) {
+  const c = await store.getClass(id)
+  if (!c) return null
+  await store.clearBoard(id)
+  const board = await buildBoard(store, library, c, now)
+  const saved = await store.getPlaces(id)
+  const week = weekRange(now).start
+  // Places from another week don't compare: the table started again.
+  const before = saved && saved.week === week ? saved.places : null
+  await store.setPlaces(id, { week, at: now, places: Object.fromEntries(board.rows.map((r) => [r.user, r.place])) })
+  return { c, board, before }
 }

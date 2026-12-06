@@ -5,7 +5,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { cleanName, rank, scoreWeek, weekRange } from '../src/lib/classBoard.js'
 import { handleLibraryRequest, memoryLibraryStore } from './library.js'
-import { MAX_OWNED, memoryClassStore } from './classes.js'
+import { classNudge, MAX_OWNED, memoryClassStore } from './classes.js'
+import { reminderFor } from './reminders.js'
 
 // Wednesday 10 December 2026, 12:00 in Lagos.
 const NOW = Date.UTC(2026, 11, 10, 11)
@@ -154,4 +155,97 @@ test('bad links and limits', async () => {
   assert.equal((await call('ada', 'POST', 'class=1', { name: 'Class', displayName: 'Ada', packId: 'missing' })).status, 404)
   for (let i = 0; i < MAX_OWNED; i++) assert.equal((await call('ada', 'POST', 'class=1', { name: `Class ${i}`, displayName: 'Ada' })).status, 200)
   assert.equal((await call('ada', 'POST', 'class=1', { name: 'One more', displayName: 'Ada' })).status, 409)
+})
+
+// Daily nudges (classNudge, and how reminderFor ranks them).
+const runAt = (y, m, d) => Date.UTC(y, m, d, 16) // 17:00 in Lagos, when the daily run goes
+const TUE = runAt(2026, 11, 8)
+const WED = runAt(2026, 11, 9)
+const NEXT_MON = runAt(2026, 11, 14)
+
+async function classOf(minutes) {
+  const library = memoryLibraryStore()
+  const store = memoryClassStore()
+  const c = { id: 'abcdefgh', name: 'EEE 207', owner: 'ada', ownerName: 'Ada', pack: null, createdAt: 0 }
+  await store.putClass(c)
+  for (const [i, user] of Object.keys(minutes).entries()) await store.addMember(c.id, user, { mid: `m${i}`, name: user[0].toUpperCase() + user.slice(1), joinedAt: 0 })
+  const study = async (day) => {
+    for (const [user, m] of Object.entries(minutes)) await library.setProgress(user, { devices: { d: { days: day(m) } } })
+  }
+  return { library, store, study }
+}
+
+test('nudges: close behind, then passed, then last week’s result on Monday', async () => {
+  const { library, store, study } = await classOf({ ada: 50, bola: 40, chi: 5 })
+  await study((m) => ({ '2026-12-08': m }))
+  const nudge = (user, now) => classNudge({ store, library, user, now })
+
+  // Tuesday: nobody has a place from yesterday yet, so only "close".
+  const tue = { ada: await nudge('ada', TUE), bola: await nudge('bola', TUE), chi: await nudge('chi', TUE) }
+  assert.equal(tue.ada, null, 'top of the table: nothing to chase')
+  assert.deepEqual(tue.bola, { kind: 'close', title: '10 points behind Ada in EEE 207', body: 'You’re #2. One focus session or a quick quiz puts you ahead.', url: '/#/class' })
+  assert.equal(tue.chi, null, '35 points behind is not close')
+
+  // Wednesday: Bola studies 70 more minutes and passes Ada.
+  await library.setProgress('bola', { devices: { d: { days: { '2026-12-08': 40, '2026-12-09': 70 } } } })
+  const run = new Map()
+  const wed = await classNudge({ store, library, user: 'ada', now: WED, run })
+  assert.equal(wed.kind, 'passed')
+  assert.equal(wed.title, 'Bola passed you in EEE 207')
+  assert.match(wed.body, /#2 now, 60 points behind Bola/)
+  assert.equal((await classNudge({ store, library, user: 'bola', now: WED, run })), null)
+
+  // The next Monday: last week's table.
+  const mon = { bola: await nudge('bola', NEXT_MON), ada: await nudge('ada', NEXT_MON) }
+  assert.equal(mon.bola.title, 'You came top in EEE 207 last week! 🏆')
+  assert.equal(mon.bola.body, '110 points. A new table starts today: keep your crown.')
+  assert.equal(mon.ada.title, 'Bola came top in EEE 207 last week')
+  assert.equal(mon.ada.body, 'You finished #2 of 3. A new table starts today: your chance to win it.')
+})
+
+test('the reminder ranks class news among its own messages', () => {
+  const passed = { kind: 'passed', title: 'Bola passed you in EEE 207', body: '…', url: '/#/class' }
+  const close = { kind: 'close', title: '5 points behind Bola in EEE 207', body: '…', url: '/#/class' }
+  const streak = { last: '2026-12-07', count: 4 }
+  const exam = { exams: [{ id: 'e', course: 'EEE 207', date: '2026-12-10' }] }
+  assert.match(reminderFor({ progress: { plan: exam }, now: TUE, nudge: passed }).title, /exam in 2 days/)
+  assert.equal(reminderFor({ progress: { streak }, now: TUE, nudge: passed }).title, 'Bola passed you in EEE 207')
+  assert.equal(reminderFor({ progress: { streak }, now: TUE, nudge: close }).title, 'Keep your 4-day streak')
+  assert.equal(reminderFor({ progress: {}, now: TUE, nudge: close }).url, '/#/class')
+  assert.equal(reminderFor({ progress: { streak: { last: '2026-12-08', count: 4 } }, now: TUE, nudge: passed }), null, 'studied today: no reminder')
+})
+
+test('the daily run sends class news to students with reminders on', async () => {
+  const library = memoryLibraryStore()
+  const classes = memoryClassStore()
+  const c = { id: 'abcdefgh', name: 'EEE 207', owner: 'rep', ownerName: 'Rep', pack: null, createdAt: 0 }
+  await classes.putClass(c)
+  await classes.addMember(c.id, 'rep', { mid: 'm1', name: 'Rep', joinedAt: 0 })
+  await classes.addMember(c.id, 'ada', { mid: 'm2', name: 'Ada', joinedAt: 0 })
+  // This week and last, so there's news on a Monday too.
+  const day = (back) => new Date(Date.now() + 3600e3 - back * 24 * 3600e3).toISOString().slice(0, 10)
+  await library.setProgress('rep', { devices: { d: { days: { [day(0)]: 50, [day(7)]: 50 } } } })
+  await library.setProgress('ada', { devices: { d: { days: { [day(0)]: 40, [day(7)]: 40 } } } })
+  await library.setPush('ada', [{ endpoint: 'https://push.example/ada', keys: { p256dh: 'k', auth: 'a' } }])
+
+  const sent = []
+  const res = {
+    writeHead(status) {
+      this.status = status
+    },
+    setHeader() {},
+    end(text) {
+      this.body = JSON.parse(text)
+    },
+  }
+  await handleLibraryRequest({ method: 'GET', url: '/api/library?cron=daily', headers: { authorization: 'Bearer s3cret' } }, res, null, {
+    store: library,
+    classStore: classes,
+    env: { CRON_SECRET: 's3cret', VAPID_PUBLIC_KEY: 'pub', VAPID_PRIVATE_KEY: 'priv' },
+    send: { push: async (device, payload) => sent.push(JSON.parse(payload)) },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].url, '/#/class')
+  assert.match(sent[0].title, /EEE 207/)
 })

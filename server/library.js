@@ -30,7 +30,7 @@ import { checkUnsubscribe, isSunday, sendWeeklyEmails } from './weeklyEmail.js'
 import { emailProvider } from './email.js'
 import { validateStudyGuide } from '../src/lib/studyGuideFormat.js'
 import { bankStoreFromEnv, handleBank } from './paperBank.js'
-import { classStoreFromEnv, handleClasses } from './classes.js'
+import { classNudge, classStoreFromEnv, handleClasses } from './classes.js'
 
 export const MAX_PACKS = 300
 // A generated pack is ~30–60 KB; this leaves room for long hand-written ones.
@@ -141,7 +141,7 @@ function getClassStore() {
 
 export async function handleLibraryRequest(req, res, body, { store = getDefaultStore(), bankStore, classStore, getUser = getSessionUser, env = process.env, send } = {}) {
   const params = new URL(req.url, 'http://localhost').searchParams
-  if (params.get('cron') === 'daily' || params.get('cron') === 'reminders') return handleDailyRun(req, res, store, env, send)
+  if (params.get('cron') === 'daily' || params.get('cron') === 'reminders') return handleDailyRun(req, res, store, env, send, classStore ?? getClassStore())
   if (params.get('weekly') === 'stop') return handleUnsubscribe(req, res, params, store, env)
   if (params.has('bank')) return handleBank(req, res, params, body, { store: bankStore ?? getBankStore(), getUser, env })
   const user = await getUser(req)
@@ -270,14 +270,17 @@ async function handleUnsubscribe(req, res, params, store, env) {
 
 // The daily run (vercel.json): push reminders every day, and the weekly
 // emails on Sundays. Vercel sends `Authorization: Bearer <CRON_SECRET>`.
-async function handleDailyRun(req, res, store, env, send) {
+async function handleDailyRun(req, res, store, env, send, classStore) {
   if (!env.CRON_SECRET || req.headers?.authorization !== `Bearer ${env.CRON_SECRET}`) return sendJson(res, 401, { error: 'Not allowed.' })
   if (!store) return sendJson(res, 503, { error: 'The daily run isn’t set up.' })
   const result = {}
   const vapid = vapidFromEnv(env)
   try {
     if (vapid) {
-      result.reminders = await sendReminders({ store, vapid, ...(send?.push ? { send: send.push } : {}) })
+      // Class news for each student, reading each class once (server/classes.js).
+      const run = new Map()
+      const nudgeFor = (user) => classNudge({ store: classStore, library: store, user, run })
+      result.reminders = await sendReminders({ store, vapid, nudgeFor, ...(send?.push ? { send: send.push } : {}) })
       console.log(`[reminders] students=${result.reminders.students} sent=${result.reminders.sent} removed=${result.reminders.removed}`)
     }
     if (isSunday() || send?.forceWeekly) {

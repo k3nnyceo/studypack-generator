@@ -312,6 +312,7 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
           {c.pack && <li>Quizzes and flashcards count from the class pack only</li>}
           <li>Each question and card counts once a week. The table starts again on Monday.</li>
           <li>Your points update when your phone or laptop syncs, usually within a couple of minutes.</li>
+          <li>Turn on daily reminders on the Today screen to hear when someone passes you, and who came top each Monday.</li>
         </ul>
       </Disclosure>
 
