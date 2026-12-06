@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { handleAuthRequest } from './auth.js'
 import { getDefaults, handleBillingRequest, handlePaystackWebhook } from './billing.js'
 import { sendJson } from './http.js'
-import { handleLibraryRequest } from './library.js'
+import { getClassStore, handleLibraryRequest } from './library.js'
 import { handleOgImage, handlePackPage } from './packPage.js'
 import { handleReferralRequest } from './referrals.js'
 import { handleSharedRequest } from './shared.js'
@@ -60,11 +60,11 @@ const server = http.createServer(async (req, res) => {
     } else if (pathname === '/api/transcribe') {
       const body = await readJson(req, res)
       if (body !== undefined) await handleTranscribeRequest(req, res, body)
-    } else if (pathname === '/api/pack-page' || (pathname === '/' && req.method === 'GET' && ['pack', 'streak'].some((p) => new URL(req.url, 'http://localhost').searchParams.has(p)))) {
+    } else if (pathname === '/api/pack-page' || (pathname === '/' && req.method === 'GET' && ['pack', 'streak', 'class'].some((p) => new URL(req.url, 'http://localhost').searchParams.has(p)))) {
       // Shared pack links and their pictures: on Vercel, middleware.js sends
       // pack links to api/pack-page.js.
       const wantsImage = new URL(req.url, 'http://localhost').searchParams.has('image')
-      await (wantsImage ? handleOgImage : handlePackPage)(req, res, { store: getDefaults().store })
+      await (wantsImage ? handleOgImage : handlePackPage)(req, res, { store: getDefaults().store, classStore: getClassStore() })
     } else if (pathname === '/api/shared') {
       const body = req.method === 'POST' ? await readJson(req, res) : null
       if (body !== undefined) await handleSharedRequest(req, res, body, { store: getDefaults().store })

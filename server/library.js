@@ -135,7 +135,7 @@ function getBankStore() {
 }
 
 let defaultClassStore
-function getClassStore() {
+export function getClassStore() {
   if (defaultClassStore === undefined) defaultClassStore = classStoreFromEnv()
   return defaultClassStore
 }

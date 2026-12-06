@@ -4,7 +4,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { memoryClassStore } from './classes.js'
 import { handleOgImage, handlePackPage, withPackPreview, withStreakPreview } from './packPage.js'
+import { classCardElement } from './shareCard.js'
 import { memoryStore } from './usageLimits.js'
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
@@ -89,4 +91,43 @@ test('a shared streak gets its own preview and picture; nonsense numbers are ign
   const fake = fakeRes()
   await handleOgImage(req('/api/pack-page?image=1&streak=99999999&level=5'), fake, { store: memoryStore() })
   assert.equal(fake.status, 302, 'not a real streak: the site picture')
+})
+
+test('a class invite gets the class in its preview and picture, never the board', async () => {
+  const classStore = memoryClassStore()
+  await classStore.putClass({ id: 'ab12cd34', name: 'EEE 207 · 300L <b>', owner: 'rep', ownerName: 'Chiamaka', pack: { title: 'Measurement – Study Guide', fingerprint: 'p1' }, createdAt: 1 })
+  await classStore.addMember('ab12cd34', 'rep', { mid: 'm1', name: 'Chiamaka', joinedAt: 1 })
+  await classStore.addMember('ab12cd34', 'ada', { mid: 'm2', name: 'Ada', joinedAt: 2 })
+  const load = async () => html
+
+  const page = fakeRes()
+  await handlePackPage(req('/?class=ab12cd34&ref=class'), page, { store: memoryStore(), classStore, env: {}, load })
+  assert.equal(page.status, 200)
+  assert.match(page.body, /<title>Join EEE 207 · 300L &lt;b&gt; on StudyPack<\/title>/)
+  assert.match(page.body, /og:description" content="Chiamaka started a weekly study leaderboard for EEE 207 · 300L &lt;b&gt;\. 2 students have joined\./)
+  assert.match(page.body, /og:image" content="https:\/\/studypack-generator\.vercel\.app\/api\/pack-page\?image=1&amp;class=ab12cd34"/)
+  assert.doesNotMatch(page.body, /Ada/)
+  assert.equal(page.body.match(/<script/g)?.length, html.match(/<script/g)?.length)
+
+  for (const url of ['/?class=zz99zz99', '/?class=BAD']) {
+    const other = fakeRes()
+    await handlePackPage(req(url), other, { store: memoryStore(), classStore, env: {}, load })
+    assert.equal(other.body, html, url)
+  }
+
+  const drawn = fakeRes()
+  let drew
+  await handleOgImage(req('/api/pack-page?image=1&class=ab12cd34'), drawn, {
+    store: memoryStore(),
+    classStore,
+    renderClass: (c) => ((drew = c), new Response(new Uint8Array([137, 80, 78, 71]))),
+  })
+  assert.equal(drawn.status, 200)
+  assert.deepEqual(drew, { id: 'ab12cd34', name: 'EEE 207 · 300L <b>', ownerName: 'Chiamaka', members: 2, pack: 'Measurement – Study Guide' })
+  const gone = fakeRes()
+  await handleOgImage(req('/api/pack-page?image=1&class=zz99zz99'), gone, { store: memoryStore(), classStore })
+  assert.equal(gone.headers.Location, '/og-image.jpg')
+  // The picture names the class and its starter, and drops "– Study Guide".
+  const text = JSON.stringify(classCardElement(drew))
+  assert.match(text, /Started by Chiamaka · Measurement"/)
 })

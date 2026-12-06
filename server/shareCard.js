@@ -98,3 +98,44 @@ export function streakCardElement({ streak, level, hours }) {
 }
 
 export const streakCardImage = (s) => new ImageResponse(streakCardElement(s), { width: 1200, height: 630, fonts: CARD_FONTS })
+
+// A class invite ({ name, ownerName, pack }, server/packPage.js classSummary).
+// No member count: the picture is cached for a day, the count changes.
+export function classCardElement({ name, ownerName, pack }) {
+  const title = clip(name, 50)
+  return h(
+    'div',
+    {
+      width: '100%',
+      height: '100%',
+      flexDirection: 'column',
+      justifyContent: 'space-between',
+      padding: '64px 72px',
+      background: 'linear-gradient(135deg, #8759ee 0%, #6231c4 55%, #43257f 100%)',
+      color: '#ffffff',
+      fontFamily: 'Jakarta',
+    },
+    h(
+      'div',
+      { alignItems: 'center', gap: 20 },
+      img(icon, { width: 72, height: 72, borderRadius: 18 }),
+      h('div', { fontSize: 36, fontWeight: 800 }, 'StudyPack'),
+      h('div', { marginLeft: 'auto', padding: '10px 22px', borderRadius: 999, background: '#fde68a', color: '#43257f', fontSize: 26, fontWeight: 800 }, 'Class leaderboard'),
+    ),
+    h(
+      'div',
+      { flexDirection: 'column', gap: 14 },
+      h('div', { fontSize: 34, fontWeight: 600, color: 'rgba(255,255,255,0.8)' }, 'You’re invited to join'),
+      h('div', { fontSize: title.length > 18 ? 76 : 104, fontWeight: 800, lineHeight: 1.02, letterSpacing: -2 }, title),
+      h('div', { fontSize: 34, fontWeight: 600, color: 'rgba(255,255,255,0.88)' }, clip(`Started by ${ownerName}${pack ? ` · ${pack.replace(/\s*[–—-]\s*study guide$/i, '')}` : ''}`, 64)),
+    ),
+    h(
+      'div',
+      { alignItems: 'center', justifyContent: 'space-between', fontSize: 28, fontWeight: 600 },
+      h('div', { color: 'rgba(255,255,255,0.88)' }, 'Weekly points · Resets every Monday'),
+      h('div', { color: 'rgba(255,255,255,0.7)' }, 'studypack-generator.vercel.app'),
+    ),
+  )
+}
+
+export const classCardImage = (c) => new ImageResponse(classCardElement(c), { width: 1200, height: 630, fonts: CARD_FONTS })

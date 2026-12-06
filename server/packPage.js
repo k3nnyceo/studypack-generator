@@ -1,9 +1,12 @@
-// Link previews for shared packs. A pack link (/?pack=<id>, src/lib/shareLinks.js)
-// is sent here by middleware.js on Vercel (and by server/index.js locally):
+// Link previews for shared packs, streaks and class invites. A pack link
+// (/?pack=<id>, src/lib/shareLinks.js), a streak (/?streak=…) or a class invite
+// (/?class=<id>, src/lib/classes.js) is sent here by middleware.js on Vercel
+// (and by server/index.js locally):
 //
 //   GET /api/pack-page?pack=<id>          the app's page with that pack's title,
 //                                         description and picture in its preview tags
 //   GET /api/pack-page?image=1&pack=<id>  the picture: a 1200×630 PNG (server/shareCard.js)
+//   (and the same with streak=… or class=<id> in place of pack)
 //
 // Both are one Vercel function (api/pack-page.js): the Hobby plan allows 12.
 //
@@ -13,8 +16,9 @@
 import { readFile } from 'node:fs/promises'
 import { siteUrl } from './billing.js'
 import { sendJson } from './http.js'
-import { packCardImage, streakCardImage } from './shareCard.js'
+import { classCardImage, packCardImage, streakCardImage } from './shareCard.js'
 import { packSummary } from './shared.js'
+import { CLASS_ID } from '../src/lib/classBoard.js'
 import { packLabel, readStreakParams } from '../src/lib/shareLinks.js'
 
 const escapeAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -85,7 +89,43 @@ export function withStreakPreview(html, s, origin) {
   return html
 }
 
-export async function handlePackPage(req, res, { store, env = process.env, load = loadIndexHtml } = {}) {
+// A class invite: its name, who started it and how many have joined (the same
+// as the app shows before sign-in, server/classes.js classPreview). The board
+// itself stays private.
+const classIdOf = (req) => {
+  const id = new URL(req.url, 'http://localhost').searchParams.get('class')
+  return CLASS_ID.test(id ?? '') ? id : null
+}
+export async function classSummary(classStore, id) {
+  if (!classStore || !id) return null
+  const c = await classStore.getClass(id)
+  if (!c) return null
+  return { id: c.id, name: c.name, ownerName: c.ownerName, members: await classStore.memberCount(c.id), pack: c.pack?.title ?? '' }
+}
+
+// The page with a class invite's preview tags.
+export function withClassPreview(html, c, origin) {
+  const title = `Join ${c.name} on StudyPack`
+  const joined = `${c.members} ${c.members === 1 ? 'student has' : 'students have'} joined`
+  const description = `${c.ownerName} started a weekly study leaderboard for ${c.name}. ${joined}. Focus time, quizzes and flashcards earn points, and it's free.`
+  const image = `${origin}/api/pack-page?image=1&class=${c.id}`
+  const set = (pattern, value) => {
+    html = html.replace(pattern, (_m, start, end) => `${start}${escapeAttr(value)}${end}`)
+  }
+  html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttr(title)}</title>`)
+  set(/(<meta name="description" content=")[^"]*(")/, description)
+  set(/(<meta property="og:title" content=")[^"]*(")/, title)
+  set(/(<meta property="og:description" content=")[^"]*(")/, description)
+  set(/(<meta property="og:url" content=")[^"]*(")/, `${origin}/?class=${c.id}&ref=class`)
+  set(/(<meta property="og:image" content=")[^"]*(")/, image)
+  set(/(<meta property="og:image:alt" content=")[^"]*(")/, `${c.name}: a class leaderboard on StudyPack`)
+  set(/(<meta name="twitter:title" content=")[^"]*(")/, title)
+  set(/(<meta name="twitter:description" content=")[^"]*(")/, description)
+  set(/(<meta name="twitter:image" content=")[^"]*(")/, image)
+  return html
+}
+
+export async function handlePackPage(req, res, { store, classStore, env = process.env, load = loadIndexHtml } = {}) {
   const origin = siteUrl(req, env)
   let html
   try {
@@ -97,14 +137,23 @@ export async function handlePackPage(req, res, { store, env = process.env, load 
     return res.end()
   }
   const streak = streakOf(req)
-  const pack = streak ? null : await packSummary(store, packIdOf(req)).catch(() => null)
+  const classId = streak ? null : classIdOf(req)
+  const group = classId ? await classSummary(classStore, classId).catch(() => null) : null
+  const pack = streak || classId ? null : await packSummary(store, packIdOf(req)).catch(() => null)
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, s-maxage=600' })
-  res.end(streak ? withStreakPreview(html, streak, origin) : pack ? withPackPreview(html, pack, origin) : html)
+  res.end(streak ? withStreakPreview(html, streak, origin) : group ? withClassPreview(html, group, origin) : pack ? withPackPreview(html, pack, origin) : html)
 }
 
-export async function handleOgImage(req, res, { store, render = packCardImage, renderStreak = streakCardImage } = {}) {
+export async function handleOgImage(req, res, { store, classStore, render = packCardImage, renderStreak = streakCardImage, renderClass = classCardImage } = {}) {
   const streak = streakOf(req)
   if (streak) return sendPng(res, () => renderStreak(streak))
+  const classId = classIdOf(req)
+  if (classId) {
+    const group = await classSummary(classStore, classId).catch(() => null)
+    if (group) return sendPng(res, () => renderClass(group))
+    res.writeHead(302, { Location: '/og-image.jpg' })
+    return res.end()
+  }
   const pack = await packSummary(store, packIdOf(req)).catch(() => null)
   if (!pack) {
     res.writeHead(302, { Location: '/og-image.jpg' })
