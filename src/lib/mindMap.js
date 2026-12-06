@@ -117,6 +117,17 @@ export function buildMap(guide, { stretch = 1 } = {}) {
   return { root, modules, terms, links: kept, bounds: boundsOf([root, ...modules, ...terms], 110) }
 }
 
+// Box sizes from the label: about 8.4 units a character for modules (15px
+// bold), 7 for terms (13px).
+export const moduleBox = (m) => ({ w: Math.max(...m.lines.map((l) => l.length)) * 8.4 + 28, h: m.lines.length * 18 + 18 })
+export const termBox = (t) => ({ w: Math.max(...t.lines.map((l) => l.length)) * 7 + 22, h: t.lines.length * 16 + 12 })
+// A gentle curve from a to b, bowed towards the middle.
+export const curve = (a, b, bow = 0.25) => {
+  const cx = ((a.x + b.x) / 2) * (1 - bow)
+  const cy = ((a.y + b.y) / 2) * (1 - bow)
+  return `M${a.x},${a.y} Q${cx},${cy} ${b.x},${b.y}`
+}
+
 // The box around `nodes`, with room for their labels.
 export function boundsOf(nodes, pad = 90) {
   const xs = nodes.map((p) => p.x)

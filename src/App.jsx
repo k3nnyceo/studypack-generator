@@ -1073,6 +1073,7 @@ export default function App() {
                   <Suspense fallback={null}>
                     <MindMap
                       guide={guide}
+                      shareUrl={shareUrl({ ref: inviteCode ?? 'share-map' })}
                       onOpenModule={(index) => {
                         navigate('guide')
                         setTimeout(() => document.getElementById(`module-${index + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)

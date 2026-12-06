@@ -59,3 +59,18 @@ test('fitting keeps the whole box in view at the frame’s shape', () => {
   assert.equal(v.h, 200)
   assert.equal(v.y, -100)
 })
+
+test('the shared picture has the title, every module and term, and the footer', async () => {
+  const { mapSvg, mapFileName, WIDTH, HEIGHT } = await import('./mindMapImage.js')
+  const guide = { ...pack, title: 'Signals & <Systems> – Study Guide', course: 'eee 207' }
+  const svg = mapSvg(guide, { site: 'example.test' })
+  assert.match(svg, new RegExp(`width="${WIDTH}" height="${HEIGHT}"`))
+  assert.match(svg, /Signals &amp; &lt;Systems&gt;/)
+  assert.doesNotMatch(svg, /<Systems>/, 'text is escaped')
+  assert.match(svg, />EEE 207</)
+  for (const m of pack.modules) assert.match(svg, new RegExp(`>${m.title}<`))
+  assert.match(svg, />Measurand</)
+  assert.match(svg, />example\.test</)
+  assert.equal(mapFileName(guide), 'signals-systems-mind-map.png')
+  assert.equal(mapFileName({ title: '???' }), 'study-pack-mind-map.png')
+})

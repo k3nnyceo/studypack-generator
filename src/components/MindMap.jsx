@@ -1,13 +1,16 @@
-import { BookOpen, Maximize2, Minus, Plus, X } from 'lucide-react'
+import { BookOpen, Maximize2, Minus, Plus, Share2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { boundsOf, buildMap, fitView } from '../lib/mindMap.js'
+import { boundsOf, buildMap, curve, fitView, moduleBox, termBox } from '../lib/mindMap.js'
+import { mapFileName, mapPng } from '../lib/mindMapImage.js'
 import { Button } from './ui.jsx'
 
 // The mind map of a pack (src/lib/mindMap.js): the topic in the middle, a
 // branch per module, its key terms around it, and dashed lines where a term
 // turns up in another module. Tap a module to zoom in on it, a term for its
 // meaning; drag to move, pinch (or Ctrl + scroll) to zoom. `onOpenModule(index)` opens
-// the study guide at that module.
+// the study guide at that module. Share makes a picture of the whole map
+// (src/lib/mindMapImage.js) and offers it to the phone's share sheet, with
+// `shareUrl` (a link to StudyPack); where that can't take files, it downloads.
 //
 // Colours come from the palettes dark mode already remaps (index.css), so the
 // map follows the theme. Class names are written out in full for Tailwind.
@@ -21,18 +24,7 @@ const PALETTE = [
 ]
 const colour = (i) => PALETTE[i % PALETTE.length]
 
-// Box sizes from the label: about 8.4 units a character for modules (15px
-// bold), 7 for terms (13px).
-const moduleBox = (m) => ({ w: Math.max(...m.lines.map((l) => l.length)) * 8.4 + 28, h: m.lines.length * 18 + 18 })
-const termBox = (t) => ({ w: Math.max(...t.lines.map((l) => l.length)) * 7 + 22, h: t.lines.length * 16 + 12 })
-// A gentle curve from a to b, bowed towards the middle.
-const curve = (a, b, bow = 0.25) => {
-  const cx = (a.x + b.x) / 2 * (1 - bow)
-  const cy = (a.y + b.y) / 2 * (1 - bow)
-  return `M${a.x},${a.y} Q${cx},${cy} ${b.x},${b.y}`
-}
-
-export default function MindMap({ guide, onOpenModule }) {
+export default function MindMap({ guide, onOpenModule, shareUrl }) {
   const frame = useRef(null)
   const [size, setSize] = useState({ width: 360, height: 480 })
   // On a tall frame (a phone), the circle becomes an oval that fills it.
@@ -155,6 +147,29 @@ export default function MindMap({ guide, onOpenModule }) {
     }
   }
 
+  const [sharing, setSharing] = useState('') // '' | 'busy' | 'saved' | error message
+  async function share() {
+    setSharing('busy')
+    try {
+      const file = new File([await mapPng(guide, { site: new URL(shareUrl ?? window.location.origin).host })], mapFileName(guide), { type: 'image/png' })
+      const text = `Mind map of ${map.root.label}, made with StudyPack. Make one from your own notes: ${shareUrl ?? window.location.origin}`
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text })
+        setSharing('')
+      } else {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(file)
+        a.download = file.name
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+        setSharing('saved')
+      }
+    } catch (err) {
+      // Closing the share sheet isn't an error.
+      setSharing(err?.name === 'AbortError' ? '' : 'Couldn’t make the picture. Please try again.')
+    }
+  }
+
   const term = picked ? map.terms.find((t) => t.id === picked) : null
   const termLinks = term ? map.links.filter((l) => l.term === term.id).map((l) => l.module) : []
   const dim = (i) => focus !== null && focus !== i
@@ -166,11 +181,19 @@ export default function MindMap({ guide, onOpenModule }) {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-2xl font-extrabold tracking-tight text-stone-900">Mind map</h2>
           <p className="mt-1 text-sm text-stone-500">Tap a module to zoom in and a term for its meaning. Dashed lines show where a term comes up in another module.</p>
         </div>
+        <Button icon={Share2} onClick={share} disabled={sharing === 'busy'}>
+          {sharing === 'busy' ? 'Making the picture…' : 'Share as a picture'}
+        </Button>
       </div>
+      {sharing && sharing !== 'busy' && (
+        <p className={`text-sm ${sharing === 'saved' ? 'text-emerald-700' : 'text-red-700'}`} role="status">
+          {sharing === 'saved' ? 'Saved to your downloads. Post it in your class group or on your Status.' : sharing}
+        </p>
+      )}
 
       <div className="card relative overflow-hidden">
         <div
