@@ -282,7 +282,8 @@ html.dark {
   & .text-orange-600\/80 {
     color: rgb(251 146 60 / 0.8);
   }
-  & .text-red-600 {
+  & .text-red-600,
+  & .text-red-700 {
     color: #f87171;
   }
   & .text-sky-700 {
