@@ -181,7 +181,8 @@ html.dark {
   }
 
   /* White surfaces (text-white stays white). */
-  & .bg-white {
+  & .bg-white,
+  & .hover\:bg-white:hover {
     background-color: var(--surface);
   }
   & .bg-white\/95,

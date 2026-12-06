@@ -22,10 +22,13 @@ export default function StudyGuide({ guide }) {
             const isActive = active === i
             return (
               <li key={i} className="shrink-0">
-                <a
-                  href={`#module-${i + 1}`}
+                {/* A button, not a #module-N link: the address holds the screen
+                    (#/guide), so a hash link would leave the pack for home. */}
+                <button
+                  type="button"
+                  onClick={() => document.getElementById(`module-${i + 1}`)?.scrollIntoView({ block: 'start' })}
                   aria-current={isActive ? 'true' : undefined}
-                  className={`flex items-start gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
+                  className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${
                     isActive
                       ? 'bg-white font-semibold text-stone-900 shadow-card ring-1 ring-stone-200/80'
                       : 'text-stone-600 ring-1 ring-stone-200 hover:bg-white hover:text-stone-900 lg:ring-0'
@@ -39,7 +42,7 @@ export default function StudyGuide({ guide }) {
                     {i + 1}
                   </span>
                   <span className="pt-0.5 lg:line-clamp-2">{module.title}</span>
-                </a>
+                </button>
               </li>
             )
           })}
