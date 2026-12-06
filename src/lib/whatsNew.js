@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-mind-map',
+    title: 'A mind map of every pack',
+    body: 'Open a pack and tap Map: every module and key term on one screen, with lines showing how the topics connect. Tap a term for its meaning. Great for last-minute revision.',
+    cta: { label: 'Open my library', view: 'library' },
+  },
+  {
     id: '2026-12-classes',
     title: 'Class leaderboards',
     body: 'Start a class for your course, share the link in your class group, and see who studies most each week. Focus time, quizzes and flashcards all earn points.',

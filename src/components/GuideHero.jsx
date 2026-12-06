@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Layers, ListChecks, PenLine } from 'lucide-react'
+import { ArrowRight, BookOpen, Layers, ListChecks, Network, PenLine } from 'lucide-react'
 import { Button, Eyebrow } from './ui.jsx'
 
 // Course header shown above the study views: full on the guide, compact on
@@ -65,6 +65,10 @@ export default function GuideHero({ guide, fileName, compact, counts, onNavigate
             <ListChecks className="size-4" strokeWidth={2.25} aria-hidden />
             Take the {counts.quiz}-question quiz
             <ArrowRight className="size-4" strokeWidth={2.25} aria-hidden />
+          </Button>
+          <Button onClick={() => onNavigate('map')} className="bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/15" variant="ghost">
+            <Network className="size-4" strokeWidth={2.25} aria-hidden />
+            Mind map
           </Button>
           {counts.theory > 0 && (
             <Button

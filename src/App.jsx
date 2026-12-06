@@ -68,6 +68,7 @@ const AskPanel = lazy(() => import('./components/AskPanel.jsx'))
 // "Solve past questions" loads the first time it's opened.
 const PastQuestions = lazy(() => import('./components/PastQuestions.jsx'))
 const ClassBoard = lazy(() => import('./components/ClassBoard.jsx'))
+const MindMap = lazy(() => import('./components/MindMap.jsx'))
 
 // How many parts of a long lecture are written at the same time when they're
 // all made at once. Each part is several Claude calls, so more would risk
@@ -96,8 +97,8 @@ const linkedClass = takeClassParam()
 // so the browser's Back and Forward buttons (and Android's back gesture) move
 // between screens. Study screens need a pack in memory, so after a reload
 // they fall back to the home page.
-const VIEWS = ['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve', 'class', 'notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress']
-const NEEDS_PACK = ['notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress']
+const VIEWS = ['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve', 'class', 'notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress', 'map']
+const NEEDS_PACK = ['notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress', 'map']
 const viewFromUrl = () => {
   const view = window.location.hash.replace(/^#\/?/, '')
   return VIEWS.includes(view) ? view : 'home'
@@ -317,7 +318,7 @@ export default function App() {
   const viewRef = useRef(view)
   viewRef.current = view
   const hasPack = useRef({})
-  hasPack.current = { notes: Boolean(result), guide: Boolean(guide), flashcards: Boolean(guide), quiz: Boolean(guide), theory: Boolean(guide), progress: Boolean(guide) }
+  hasPack.current = { notes: Boolean(result), guide: Boolean(guide), flashcards: Boolean(guide), quiz: Boolean(guide), theory: Boolean(guide), progress: Boolean(guide), map: Boolean(guide) }
   useEffect(() => {
     function onPopState(e) {
       let next = VIEWS.includes(e.state?.view) ? e.state.view : viewFromUrl()
@@ -756,7 +757,7 @@ export default function App() {
   }
 
   const moduleTitles = guide?.modules.map((m) => m.title) ?? []
-  const isStudyView = guide && ['guide', 'flashcards', 'quiz', 'theory', 'progress'].includes(view)
+  const isStudyView = guide && ['guide', 'flashcards', 'quiz', 'theory', 'progress', 'map'].includes(view)
 
   function practiseTopic(moduleIndex) {
     const ids = practiceQuestions(questions, moduleIndex, quizResults.results).map((q) => q.id)
@@ -1067,6 +1068,19 @@ export default function App() {
                 onNavigate={navigate}
               />
               {view === 'guide' && <StudyGuide guide={guide} />}
+              {view === 'map' && (
+                <LoadBoundary onClose={() => navigate('guide')}>
+                  <Suspense fallback={null}>
+                    <MindMap
+                      guide={guide}
+                      onOpenModule={(index) => {
+                        navigate('guide')
+                        setTimeout(() => document.getElementById(`module-${index + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120)
+                      }}
+                    />
+                  </Suspense>
+                </LoadBoundary>
+              )}
               {view === 'flashcards' && (
                 <Flashcards
                   cards={cards}

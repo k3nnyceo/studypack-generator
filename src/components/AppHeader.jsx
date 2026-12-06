@@ -1,4 +1,4 @@
-import { BookOpen, FileText, Layers, Library, ListChecks, Moon, PenLine, Plus, Sun, Timer, TrendingUp } from 'lucide-react'
+import { BookOpen, FileText, Layers, Library, ListChecks, Moon, Network, PenLine, Plus, Sun, Timer, TrendingUp } from 'lucide-react'
 import { clock } from '../lib/focus.js'
 import { useTheme } from '../lib/theme.js'
 import AccountMenu from './AccountMenu.jsx'
@@ -21,13 +21,14 @@ export default function AppHeader({
   billing,
   focusTimer,
 }) {
-  const showTabs = !['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve'].includes(view) && (hasNotes || guide)
+  const showTabs = !['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve', 'class'].includes(view) && (hasNotes || guide)
 
   const tabs = [
     hasNotes && { id: 'notes', label: 'Notes', short: 'Notes', icon: FileText },
     { id: 'guide', label: 'Study guide', short: 'Guide', icon: BookOpen },
     { id: 'flashcards', label: 'Flashcards', short: 'Cards', icon: Layers, count: counts.flashcards },
     { id: 'quiz', label: 'Quiz', short: 'Quiz', icon: ListChecks, count: counts.quiz },
+    { id: 'map', label: 'Mind map', short: 'Map', icon: Network },
     // Only packs generated with theory questions have this tab.
     counts.theory > 0 && { id: 'theory', label: 'Theory', short: 'Theory', icon: PenLine, count: counts.theory },
     // The count is the number of weak topics, so it only shows when there are some.
