@@ -134,6 +134,6 @@ async function authFetch(method, body) {
     throw new Error('Couldn’t reach StudyPack. Check your connection and try again.')
   }
   const data = await res.json().catch(() => null)
-  if (!res.ok || !data) throw new Error(data?.error || `Sign-in failed (${res.status}). Please try again.`)
+  if (!res.ok || !data) throw Object.assign(new Error(data?.error || `Sign-in failed (${res.status}). Please try again.`), { sent: Boolean(data?.sent) })
   return data
 }

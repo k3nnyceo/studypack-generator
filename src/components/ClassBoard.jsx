@@ -1,7 +1,7 @@
 import { ArrowLeft, BookOpen, Crown, LogOut, Plus, RefreshCw, Trash2, Trophy, Users, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MAX_CLASS_NAME, MAX_DAY_MINUTES, MAX_NAME, POINTS } from '../lib/classBoard.js'
-import { classPack, classUrl, deleteClass, inviteText, joinClass, leaveClass, myClasses, openClass, rememberName, removeMember, savedName, startClass } from '../lib/classes.js'
+import { classPack, classUrl, clearPendingClass, deleteClass, inviteText, joinClass, leaveClass, myClasses, openClass, rememberName, removeMember, savedName, startClass } from '../lib/classes.js'
 import { syncProgressNow } from '../lib/progressSync.js'
 import ShareMenu from './ShareMenu.jsx'
 import SignIn from './SignIn.jsx'
@@ -17,6 +17,10 @@ export default function ClassBoard({ user, authReady, online, entries, linkId, o
   useEffect(() => {
     if (linkId) onLinkUsed?.()
   }, [linkId, onLinkUsed])
+  // Signed in and looking at the class: the saved invite has done its job.
+  useEffect(() => {
+    if (user && selected) clearPendingClass()
+  }, [user, selected])
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -27,9 +31,11 @@ export default function ClassBoard({ user, authReady, online, entries, linkId, o
           Start a class, drop the link in your class group, and see who studies most each week. Focus time, quizzes and flashcards all earn points, and the table starts again every Monday.
         </p>
       </div>
-      {!user ? (
+      {!user && selected ? (
+        <ClassInvite id={selected} authReady={authReady} />
+      ) : !user ? (
         <section className="card space-y-3 p-6">
-          <p className="font-semibold text-stone-900">{selected ? 'Sign in to join your class' : 'Sign in to start or join a class'}</p>
+          <p className="font-semibold text-stone-900">Sign in to start or join a class</p>
           <div className="min-h-10">{authReady && <SignIn text="continue_with" />}</div>
         </section>
       ) : selected ? (
@@ -38,6 +44,56 @@ export default function ClassBoard({ user, authReady, online, entries, linkId, o
         <ClassList user={user} online={online} entries={entries} onOpen={setSelected} />
       )}
     </div>
+  )
+}
+
+// A class link opened before signing in: which class it is (the server's
+// preview: name, starter, size and pack), then sign-in. Once they're signed
+// in, ClassView shows the join step.
+function ClassInvite({ id, authReady }) {
+  const [state, setState] = useState({ c: null, error: '' })
+  useEffect(() => {
+    let live = true
+    openClass(id).then(
+      (data) => live && setState({ c: data.class, error: '' }),
+      (err) => live && setState({ c: null, error: err.status === 404 || err.status === 400 ? err.message : '' }),
+    )
+    return () => {
+      live = false
+    }
+  }, [id])
+  const { c, error } = state
+
+  return (
+    <section className="card space-y-4 p-6">
+      {error ? (
+        <p className="font-semibold text-stone-900">{error}</p>
+      ) : (
+        <div>
+          <p className="text-sm font-semibold text-brand-700">You’re invited to a class leaderboard</p>
+          <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-stone-900">{c ? c.name : 'Your class'}</h2>
+          {c && (
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-stone-500">
+              <Users className="size-4" aria-hidden="true" />
+              {c.members} {c.members === 1 ? 'student' : 'students'} · started by {c.ownerName}
+            </p>
+          )}
+          {c?.pack && (
+            <p className="mt-3 flex items-start gap-2 rounded-xl bg-brand-50 p-3 text-sm text-stone-700">
+              <BookOpen className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden="true" />
+              <span>
+                Class pack: <span className="font-semibold text-stone-900">{c.pack.title}</span>
+              </span>
+            </p>
+          )}
+        </div>
+      )}
+      <div className="space-y-3 border-t border-stone-100 pt-4">
+        <p className="font-semibold text-stone-900">{error ? 'Sign in to start or join a class' : 'Sign in to join. It’s free.'}</p>
+        <p className="text-sm text-stone-500">Classmates only see the name you pick for the board, never your email.</p>
+        <div className="min-h-10">{authReady && <SignIn text="continue_with" />}</div>
+      </div>
+    </section>
   )
 }
 

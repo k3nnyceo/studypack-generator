@@ -36,7 +36,7 @@ import { captureReferral } from './lib/referral.js'
 import { packLabel, shareUrl, streakMessage, streakUrl, takePackParam, useInviteCode } from './lib/shareLinks.js'
 import { fetchShared, listShared, removeShared, sharePack } from './lib/shared.js'
 import { takePaperParam } from './lib/paperBank.js'
-import { takeClassParam } from './lib/classes.js'
+import { pendingClass, takeClassParam } from './lib/classes.js'
 import ClassCard from './components/ClassCard.jsx'
 import { buildFlashcards } from './lib/flashcards.js'
 import { generateStudyGuide, getPendingJobs, resumePendingJob } from './lib/generateStudyGuide.js'
@@ -90,8 +90,9 @@ captureReferral()
 const linkedPack = takePackParam()
 // A shared past paper (?paper=<id>) opens on the Past questions screen.
 const linkedPaper = takePaperParam()
-// A class invite (?class=<id>) opens that class's leaderboard.
-const linkedClass = takeClassParam()
+// A class invite (?class=<id>) opens that class's leaderboard, also after a
+// reload part-way through signing in (pendingClass).
+const linkedClass = takeClassParam() ?? (linkedPack || linkedPaper || paymentReturn ? null : pendingClass())
 
 // Each screen has its own address (#/library, #/plans, …) and history entry,
 // so the browser's Back and Forward buttons (and Android's back gesture) move

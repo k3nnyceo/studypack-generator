@@ -30,7 +30,8 @@ import { checkUnsubscribe, isSunday, sendWeeklyEmails } from './weeklyEmail.js'
 import { emailProvider } from './email.js'
 import { validateStudyGuide } from '../src/lib/studyGuideFormat.js'
 import { bankStoreFromEnv, handleBank } from './paperBank.js'
-import { classNudge, classStoreFromEnv, handleClasses } from './classes.js'
+import { CLASS_ID } from '../src/lib/classBoard.js'
+import { classNudge, classPreview, classStoreFromEnv, handleClasses } from './classes.js'
 
 export const MAX_PACKS = 300
 // A generated pack is ~30–60 KB; this leaves room for long hand-written ones.
@@ -145,6 +146,8 @@ export async function handleLibraryRequest(req, res, body, { store = getDefaultS
   if (params.get('weekly') === 'stop') return handleUnsubscribe(req, res, params, store, env)
   if (params.has('bank')) return handleBank(req, res, params, body, { store: bankStore ?? getBankStore(), getUser, env })
   const user = await getUser(req)
+  // A class link opened before signing in shows what the class is.
+  if (!user && req.method === 'GET' && CLASS_ID.test(params.get('class') ?? '') && !params.has('pack')) return classPreview(res, params, { store: classStore ?? getClassStore() })
   if (!user) return sendJson(res, 401, { error: 'Sign in to sync your library.' })
   if (!store) {
     console.error('[library] No Upstash store configured; library sync is off.')

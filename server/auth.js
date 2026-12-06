@@ -115,7 +115,7 @@ export async function handleAuthRequest(
         console.error('[auth] Could not send a sign-in code:', err.message)
         return sendJson(res, 502, { error: 'We couldn’t send the email. Check the address, or sign in with Google.' })
       }
-      if (result.error) return sendJson(res, result.status, { error: result.error })
+      if (result.error) return sendJson(res, result.status, { error: result.error, sent: result.sent || undefined })
       res.setHeader('Set-Cookie', cookie(result.challenge, CODE_MINUTES * 60, env, CHALLENGE_COOKIE, '/api/auth'))
       return sendJson(res, 200, { sent: true })
     }

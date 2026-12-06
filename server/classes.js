@@ -8,6 +8,8 @@
 //   GET  ?class=1                      { classes }  the student's classes
 //   GET  ?class=<id>                   { class, board?, lastWeek? }
 //                                      (the board for members; a preview else)
+//                                      (signed out: classPreview(), the name,
+//                                      starter, size and pack title only)
 //   GET  ?class=<id>&pack=1            { guide }    the class pack, for members
 //   POST ?class=1 { name, displayName, packId? }    start a class -> { class }
 //   POST ?class=<id>&join=1 { displayName }         join
@@ -145,6 +147,23 @@ export async function buildBoard(store, library, c, now = Date.now()) {
 const winners = (rows = []) => rows.filter((r) => r.place === 1 && r.points > 0).map((r) => ({ name: r.name, points: r.points }))
 
 const summary = (c, count) => ({ id: c.id, name: c.name, ownerName: c.ownerName, pack: c.pack ?? null, members: count, createdAt: c.createdAt })
+
+// What a class link shows before the student signs in, so they know what
+// they're joining: no members, no board, no pack contents.
+export async function classPreview(res, params, { store }) {
+  if (!store) return sendJson(res, 503, { error: 'Classes aren’t available right now.' })
+  const which = params.get('class')
+  if (!CLASS_ID.test(which ?? '')) return sendJson(res, 400, { error: 'That class link isn’t right. Ask for it again.' })
+  try {
+    const c = await store.getClass(which)
+    if (!c) return sendJson(res, 404, { error: 'That class doesn’t exist any more.' })
+    const members = await store.memberCount(c.id)
+    return sendJson(res, 200, { class: { id: c.id, name: c.name, ownerName: c.ownerName, members, pack: c.pack ? { title: c.pack.title } : null, isMember: false, isOwner: false } })
+  } catch (err) {
+    console.error('[classes] preview failed:', err)
+    return sendJson(res, 500, { error: 'Couldn’t open the class. Please try again.' })
+  }
+}
 
 export async function handleClasses(req, res, params, body, { store, library, user, now = Date.now() }) {
   if (!store) return sendJson(res, 503, { error: 'Classes aren’t available right now.' })

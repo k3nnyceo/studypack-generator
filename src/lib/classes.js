@@ -30,14 +30,41 @@ export const deleteClass = (id) => post(`${encodeURIComponent(id)}&delete=1`)
 export const classUrl = (id) => `${window.location.origin}/?class=${id}&ref=class`
 export const inviteText = (name) => `Join our StudyPack class “${name}”: see who studies most this week. Focus time, quizzes and flashcards all earn points.`
 
-// A ?class=<id> link: taken out of the address and returned, once.
+// A ?class=<id> link: taken out of the address and returned, once. It's also
+// kept on the device for a while, because a phone often reloads the tab while
+// the student is away in their email app getting the sign-in code; then
+// pendingClass() still knows which class they came for.
+const INVITE_KEY = 'studypack.classInvite.v1'
+const INVITE_FOR_MS = 12 * 60 * 60 * 1000
 export function takeClassParam() {
   const url = new URL(window.location.href)
   const id = url.searchParams.get('class')
   if (id === null) return null
   url.searchParams.delete('class')
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
-  return CLASS_ID.test(id) ? id : null
+  if (!CLASS_ID.test(id)) return null
+  try {
+    localStorage.setItem(INVITE_KEY, JSON.stringify({ id, at: Date.now() }))
+  } catch {
+    // Storage blocked: the link still works until a reload.
+  }
+  return id
+}
+export function pendingClass(now = Date.now()) {
+  try {
+    const { id, at } = JSON.parse(localStorage.getItem(INVITE_KEY) ?? 'null') ?? {}
+    return CLASS_ID.test(id ?? '') && now - at < INVITE_FOR_MS ? id : null
+  } catch {
+    return null
+  }
+}
+// Once the signed-in student has seen the class, the invite is done with.
+export function clearPendingClass() {
+  try {
+    localStorage.removeItem(INVITE_KEY)
+  } catch {
+    // Nothing to clear.
+  }
 }
 
 // The name each account goes by on boards, remembered on this device.

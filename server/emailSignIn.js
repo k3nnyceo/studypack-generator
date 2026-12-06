@@ -41,7 +41,8 @@ export async function startEmailSignIn({ req, email, store, key, send, env = pro
   const id = sha(email).slice(0, 32)
   const hour = Math.floor(now / 3600e3)
   if (!(await store.claim(`studypack:otp:cool:${id}`, COOLDOWN_SECONDS)))
-    return { status: 429, error: 'We just sent a code to that address. Wait a minute before asking for another.' }
+    // `sent`: a code is on its way, so the page can show the code box.
+    return { status: 429, error: 'We just sent a code to that address. Wait a minute before asking for another.', sent: true }
   const ip = sha(`${env.IP_HASH_SALT ?? ''}:${clientIp(req)}`).slice(0, 32)
   const [perEmail, perIp] = await Promise.all([
     store.add(`studypack:otp:email:${id}:${hour}`, 1, 3600),

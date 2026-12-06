@@ -61,6 +61,12 @@ test('a code sent by email signs in, once', async () => {
   assert.equal(b.sent[0].to, 'ada@example.com')
   assert.match(b.sent[0].text, /\d{6}/)
   assert.ok(b.jar.has('sp_email_code'))
+  // Asking again within the minute: refused, but flagged as sent, so the page
+  // can show the code box (after a reload, say).
+  const soon = await b.call('POST', { action: 'email-code', email: 'ada@example.com' })
+  assert.equal(soon.status, 429)
+  assert.equal(soon.body.sent, true)
+  assert.equal(b.sent.length, 1)
 
   const code = b.lastCode()
   const wrong = await b.call('POST', { action: 'email-verify', email: 'ada@example.com', code: code === '000000' ? '111111' : '000000' })

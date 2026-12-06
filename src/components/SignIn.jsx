@@ -5,6 +5,28 @@ import GoogleButton from './GoogleButton.jsx'
 import { Button } from './ui.jsx'
 
 const RESEND_SECONDS = 60
+const CODE_MINUTES = 10 // as long as a code works (server/emailSignIn.js)
+
+// A code was sent: remembered for this tab, because a phone often reloads the
+// page while the student is in their email app. Then they come back to the
+// code box, not the start. (The code's challenge is in a cookie already.)
+const SENT_KEY = 'studypack.signInSent.v1'
+function readSent(now = Date.now()) {
+  try {
+    const sent = JSON.parse(sessionStorage.getItem(SENT_KEY) ?? 'null')
+    return sent?.email && now - sent.at < CODE_MINUTES * 60 * 1000 ? sent : null
+  } catch {
+    return null
+  }
+}
+function writeSent(email) {
+  try {
+    if (email) sessionStorage.setItem(SENT_KEY, JSON.stringify({ email, at: Date.now() }))
+    else sessionStorage.removeItem(SENT_KEY)
+  } catch {
+    // Storage blocked: after a reload they start again.
+  }
+}
 
 // The ways to sign in: Google's button, and (when the server can send email)
 // a 6-digit code sent to any address. A code rather than a link, so the
@@ -12,7 +34,7 @@ const RESEND_SECONDS = 60
 // `text` is the Google button's wording ('signin_with', 'continue_with', ...).
 export default function SignIn({ text = 'signin_with', className = '' }) {
   const emailEnabled = useEmailSignIn()
-  const [step, setStep] = useState('start') // 'start' | 'email' | 'code'
+  const [step, setStep] = useState(() => (readSent() ? 'code' : 'start')) // 'start' | 'email' | 'code'
 
   return (
     <div className={`flex max-w-xs flex-col gap-3 ${className}`}>
@@ -23,11 +45,12 @@ export default function SignIn({ text = 'signin_with', className = '' }) {
 }
 
 function EmailSignIn({ step, setStep }) {
-  const [email, setEmail] = useState('')
+  const [sentBefore] = useState(readSent)
+  const [email, setEmail] = useState(sentBefore?.email ?? '')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [wait, setWait] = useState(0)
+  const [wait, setWait] = useState(() => (sentBefore ? Math.max(0, RESEND_SECONDS - Math.round((Date.now() - sentBefore.at) / 1000)) : 0))
   const codeInput = useRef(null)
 
   useEffect(() => {
@@ -45,11 +68,19 @@ function EmailSignIn({ step, setStep }) {
     setError('')
     try {
       await requestEmailCode(email.trim())
+      writeSent(email.trim())
       setCode('')
       setStep('code')
       setWait(RESEND_SECONDS)
     } catch (err) {
-      setError(err.message)
+      if (err.sent) {
+        // Asked again within the minute (often after the page reloaded):
+        // the code already sent still works, so ask for it.
+        writeSent(email.trim())
+        setCode('')
+        setStep('code')
+        setWait(RESEND_SECONDS)
+      } else setError(err.message)
     } finally {
       setBusy(false)
     }
@@ -60,6 +91,7 @@ function EmailSignIn({ step, setStep }) {
     setError('')
     try {
       await verifyEmailCode(email.trim(), value)
+      writeSent(null)
     } catch (err) {
       setError(err.message)
       setBusy(false)

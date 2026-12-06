@@ -103,7 +103,16 @@ test('a rep starts a class with a pack, students join, and the board ranks them'
   assert.equal(preview.body.class.isMember, false)
   assert.equal(preview.body.board, undefined)
   assert.equal((await call('ada', 'GET', `class=${id}&pack=1`)).status, 403)
-  assert.equal((await call(null, 'GET', `class=${id}`)).status, 401)
+  // Signed out: only what the class is, so the link makes sense before sign-in.
+  const outside = await call(null, 'GET', `class=${id}`)
+  assert.equal(outside.status, 200)
+  assert.deepEqual(outside.body.class, { id, name: 'EEE 207 · 300L', ownerName: 'Course Rep', members: 1, pack: { title: 'Measurement' }, isMember: false, isOwner: false })
+  assert.equal(outside.body.board, undefined)
+  assert.equal((await call(null, 'GET', `class=${id}&pack=1`)).status, 401)
+  assert.equal((await call(null, 'GET', 'class=1')).status, 401)
+  assert.equal((await call(null, 'POST', `class=${id}&join=1`, { displayName: 'Ada' })).status, 401)
+  assert.equal((await call(null, 'GET', 'class=nothere1')).status, 404)
+  assert.equal((await call(null, 'GET', 'class=BAD')).status, 401)
 
   assert.equal((await call('ada', 'POST', `class=${id}&join=1`, { displayName: 'A' })).status, 400)
   assert.equal((await call('ada', 'POST', `class=${id}&join=1`, { displayName: 'Ada' })).status, 200)
