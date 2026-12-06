@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { cleanName, rank, scoreWeek, weekRange } from '../src/lib/classBoard.js'
 import { handleLibraryRequest, memoryLibraryStore } from './library.js'
-import { classNudge, MAX_OWNED, memoryClassStore } from './classes.js'
+import { classNudge, classStats, handleClasses, MAX_OWNED, memoryClassStore } from './classes.js'
 import { reminderFor } from './reminders.js'
 
 // Wednesday 10 December 2026, 12:00 in Lagos.
@@ -257,4 +257,33 @@ test('the daily run sends class news to students with reminders on', async () =>
   assert.equal(sent.length, 1)
   assert.equal(sent[0].url, '/#/class')
   assert.match(sent[0].title, /EEE 207/)
+})
+
+test('admins see every class: who joined, who studied this week and last', async () => {
+  const { library, classes, call } = setup()
+  const a = (await call('rep', 'POST', 'class=1', { name: 'EEE 207 · 300L', displayName: 'Rep' })).body.class.id
+  await call('ada', 'POST', `class=${a}&join=1`, { displayName: 'Ada' })
+  await call('bola', 'POST', `class=${a}&join=1`, { displayName: 'Bola' })
+  const b = (await call('ada', 'POST', 'class=1', { name: 'MTH 101', displayName: 'Ada' })).body.class.id
+  await classes.putClass({ ...(await classes.getClass(b)), createdAt: Date.now() + 1000 })
+  // Ada joined last month: she isn't new this week.
+  await classes.addMember(a, 'ada', { ...(await classes.getMember(a, 'ada')), joinedAt: Date.now() - 40 * 24 * HOUR })
+  const recent = Date.now() - 60 * 1000
+  await library.setProgress('ada', { devices: { d: { days: {} } }, results: { x: { q1: { at: recent } } } })
+  await library.setProgress('bola', { devices: { d: { days: {} } }, results: { x: { q1: { at: Date.now() - 8 * 24 * HOUR } } } })
+
+  const stats = await classStats({ store: classes, library })
+  assert.deepEqual(stats.totals, { classes: 2, newThisWeek: 2, students: 3, activeThisWeek: 1, activeLastWeek: stats.totals.activeLastWeek })
+  const row = stats.classes.find((c) => c.id === a)
+  assert.equal(stats.classes[0].id, b, 'newest first')
+  assert.deepEqual([row.name, row.ownerName, row.members, row.joinedThisWeek, row.activeThisWeek, row.points], ['EEE 207 · 300L', 'Rep', 3, 2, 1, 2])
+  assert.equal(JSON.stringify(stats).includes('@'), false, 'no emails')
+
+  // Only admins.
+  assert.equal((await call('ada', 'GET', 'class=1&admin=1')).status, 403)
+  const res = { writeHead(s) { this.status = s }, setHeader() {}, end(t) { this.body = JSON.parse(t) } }
+  const admin = { id: 'boss', email: 'boss@example.com' }
+  await handleClasses({ method: 'GET' }, res, new URLSearchParams('class=1&admin=1'), null, { store: classes, library, user: admin, env: { ADMIN_EMAILS: 'boss@example.com' } })
+  assert.equal(res.status, 200)
+  assert.equal(res.body.totals.classes, 2)
 })

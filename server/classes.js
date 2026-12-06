@@ -10,6 +10,8 @@
 //                                      (the board for members; a preview else)
 //                                      (signed out: classPreview(), the name,
 //                                      starter, size and pack title only)
+//   GET  ?class=1&admin=1              { totals, classes }  every class's numbers,
+//                                      for StudyPack's admins (classStats)
 //   GET  ?class=<id>&pack=1            { guide }    the class pack, for members
 //   POST ?class=1 { name, displayName, packId? }    start a class -> { class }
 //   POST ?class=<id>&join=1 { displayName }         join
@@ -24,6 +26,7 @@
 // daily nudges below), studypack:classes:<user> (set of class ids).
 import { randomBytes } from 'node:crypto'
 import { sendJson } from './http.js'
+import { isAdmin } from './referrals.js'
 import { isDeployed, redisFromEnv } from './usageLimits.js'
 import { CLASS_ID, cleanName, MAX_CLASS_NAME, rank, scoreWeek, weekRange } from '../src/lib/classBoard.js'
 
@@ -59,6 +62,20 @@ export function upstashClassStore(redis) {
       await redis.srem(mine(user), id)
     },
     userClasses: async (user) => (await redis.smembers(mine(user))) ?? [],
+    // Every class id, for the admin numbers: a scan, as there's no index.
+    async allClasses() {
+      const ids = []
+      let cursor = '0'
+      do {
+        const [next, keys] = await redis.scan(cursor, { match: 'studypack:class:*', count: 500 })
+        for (const k of keys) {
+          const id = k.slice('studypack:class:'.length)
+          if (CLASS_ID.test(id)) ids.push(id)
+        }
+        cursor = String(next)
+      } while (cursor !== '0')
+      return ids
+    },
     getPack: (id) => redis.get(key(id, ':pack')),
     setPack: (id, guide) => redis.set(key(id, ':pack'), guide),
     getBoard: (id) => redis.get(key(id, ':board')),
@@ -100,6 +117,7 @@ export function memoryClassStore() {
       of(user).delete(id)
     },
     userClasses: async (user) => [...of(user)],
+    allClasses: async () => [...classes.keys()],
     getPack: async (id) => packs.get(id) ?? null,
     setPack: async (id, guide) => void packs.set(id, guide),
     getBoard: async (id) => {
@@ -148,6 +166,53 @@ const winners = (rows = []) => rows.filter((r) => r.place === 1 && r.points > 0)
 
 const summary = (c, count) => ({ id: c.id, name: c.name, ownerName: c.ownerName, pack: c.pack ?? null, members: count, createdAt: c.createdAt })
 
+// The numbers for StudyPack's admins (ReferralStats.jsx): each class, newest
+// first, with how many joined, joined this week, and studied (scored any
+// points) this week and last; and totals, counting each student once.
+const MAX_STATS_CLASSES = 200
+export async function classStats({ store, library, now = Date.now() }) {
+  const week = weekRange(now)
+  const found = (await Promise.all((await store.allClasses()).map((id) => store.getClass(id)))).filter(Boolean)
+  found.sort((a, b) => b.createdAt - a.createdAt)
+  const students = new Set()
+  const activeNow = new Set()
+  const activeLast = new Set()
+  const classes = await Promise.all(
+    found.slice(0, MAX_STATS_CLASSES).map(async (c) => {
+      const members = await store.members(c.id)
+      const board = await buildBoard(store, library, c, now)
+      const nowIds = board.rows.filter((r) => r.points > 0).map((r) => r.user)
+      const lastIds = board.last.filter((r) => r.points > 0).map((r) => r.user)
+      Object.keys(members).forEach((u) => students.add(u))
+      nowIds.forEach((u) => activeNow.add(u))
+      lastIds.forEach((u) => activeLast.add(u))
+      return {
+        id: c.id,
+        name: c.name,
+        ownerName: c.ownerName,
+        pack: c.pack?.title ?? '',
+        createdAt: c.createdAt,
+        members: Object.keys(members).length,
+        joinedThisWeek: Object.values(members).filter((m) => m.joinedAt >= week.start).length,
+        activeThisWeek: nowIds.length,
+        activeLastWeek: lastIds.length,
+        points: board.rows.reduce((sum, r) => sum + r.points, 0),
+      }
+    }),
+  )
+  return {
+    week: { start: week.start, end: week.end },
+    totals: {
+      classes: found.length,
+      newThisWeek: found.filter((c) => c.createdAt >= week.start).length,
+      students: students.size,
+      activeThisWeek: activeNow.size,
+      activeLastWeek: activeLast.size,
+    },
+    classes,
+  }
+}
+
 // What a class link shows before the student signs in, so they know what
 // they're joining: no members, no board, no pack contents.
 export async function classPreview(res, params, { store }) {
@@ -165,11 +230,15 @@ export async function classPreview(res, params, { store }) {
   }
 }
 
-export async function handleClasses(req, res, params, body, { store, library, user, now = Date.now() }) {
+export async function handleClasses(req, res, params, body, { store, library, user, env = process.env, now = Date.now() }) {
   if (!store) return sendJson(res, 503, { error: 'Classes aren’t available right now.' })
   const which = params.get('class')
   try {
     if (which === '1' || which === '') {
+      if (req.method === 'GET' && params.has('admin')) {
+        if (!isAdmin(user, env)) return sendJson(res, 403, { error: 'Only StudyPack’s admins can see this.' })
+        return sendJson(res, 200, await classStats({ store, library, now }))
+      }
       if (req.method === 'GET') return sendJson(res, 200, { classes: await myClasses(store, library, user, now) })
       if (req.method === 'POST') return await create(res, store, library, user, body, now)
       return sendJson(res, 405, { error: 'Method not allowed' })

@@ -1,6 +1,7 @@
 import { Link2, Loader2, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { formatNaira } from '../lib/billing.js'
+import { classStats } from '../lib/classes.js'
 import { fetchReviews } from '../lib/reviews.js'
 import { moderation, paperUrl, REPORT_REASONS, setPaperHidden } from '../lib/paperBank.js'
 import CopyButton from './CopyButton.jsx'
@@ -125,9 +126,102 @@ export default function ReferralStats() {
         </div>
       )}
 
+      <ClassStats />
       <Reviews />
       <BankModeration />
     </div>
+  )
+}
+
+// Class leaderboards (server/classes.js classStats): how many classes and
+// students, who studied this week, and each class newest first, so it's
+// clear which course reps got their class going.
+function ClassStats() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(true)
+  const fetchStats = useCallback(
+    () =>
+      classStats()
+        .then((d) => (setData(d), setError('')))
+        .catch((err) => setError(err.message))
+        .finally(() => setBusy(false)),
+    [],
+  )
+  useEffect(() => {
+    fetchStats()
+  }, [fetchStats])
+  const load = () => {
+    setBusy(true)
+    fetchStats()
+  }
+
+  const t = data?.totals
+  const tiles = t
+    ? [
+        ['Classes', t.classes, t.newThisWeek ? `${t.newThisWeek} new this week` : 'None new this week'],
+        ['Students in classes', t.students, 'Each counted once'],
+        ['Studied this week', t.activeThisWeek, `${t.activeLastWeek} last week`],
+      ]
+    : []
+  const day = (at) => new Date(at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })
+  return (
+    <section aria-labelledby="classes-heading" className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="classes-heading" className="text-xl font-bold text-stone-900">
+          Classes
+        </h2>
+        <Button size="sm" variant="ghost" icon={busy ? Loader2 : RefreshCw} onClick={load} disabled={busy}>
+          Refresh
+        </Button>
+      </div>
+      {error && <p className="text-sm text-rose-700">{error}</p>}
+      {t && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {tiles.map(([label, value, note]) => (
+            <div key={label} className="card p-4">
+              <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">{label}</p>
+              <p className="mt-1 text-2xl font-bold text-stone-900 tabular-nums">{value}</p>
+              <p className="text-xs text-stone-500">{note}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {data?.classes.length === 0 && <p className="text-sm text-stone-500">No classes yet. Course reps start them from the Class screen.</p>}
+      {data?.classes.length > 0 && (
+        <div className="card overflow-x-auto p-0">
+          <table className="w-full text-sm">
+            <caption className="px-3 pt-3 text-left text-xs text-stone-500 sm:px-4">New = joined this week. Studied = scored points this week (Monday to Sunday).</caption>
+            <thead className="border-b border-stone-200 text-left text-xs font-semibold tracking-wide text-stone-500 uppercase">
+              <tr>
+                <th className="px-3 py-3 sm:px-4">Class</th>
+                <th className="px-2 py-3 text-right sm:px-4">In it</th>
+                <th className="px-2 py-3 text-right sm:px-4">New</th>
+                <th className="px-2 py-3 text-right sm:px-4">Studied</th>
+                <th className="px-3 py-3 text-right sm:px-4">Last wk</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100 tabular-nums">
+              {data.classes.map((c) => (
+                <tr key={c.id}>
+                  <td className="px-3 py-3 sm:px-4">
+                    <p className="font-semibold text-stone-900">{c.name}</p>
+                    <p className="text-xs text-stone-500">
+                      {c.ownerName} · started {day(c.createdAt)}
+                      {c.pack && ` · ${c.pack.replace(/\s*[–—-]\s*study guide$/i, '')}`}
+                    </p>
+                  </td>
+                  <td className="px-2 py-3 text-right sm:px-4">{c.members}</td>
+                  <td className="px-2 py-3 text-right sm:px-4">{c.joinedThisWeek}</td>
+                  <td className="px-2 py-3 text-right font-semibold text-stone-900 sm:px-4">{c.activeThisWeek}</td>
+                  <td className="px-3 py-3 text-right sm:px-4">{c.activeLastWeek}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   )
 }
 

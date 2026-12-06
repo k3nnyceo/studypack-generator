@@ -155,7 +155,7 @@ export async function handleLibraryRequest(req, res, body, { store = getDefaultS
   }
 
   if (params.has('progress')) return handleProgress(req, res, user, body, store)
-  if (params.has('class')) return handleClasses(req, res, params, body, { store: classStore ?? getClassStore(), library: store, user })
+  if (params.has('class')) return handleClasses(req, res, params, body, { store: classStore ?? getClassStore(), library: store, user, env })
   if (params.has('push')) return handlePush(req, res, user, body, store, env)
   if (params.has('weekly')) return handleWeekly(req, res, user, body, store, env)
   const id = params.get('id')

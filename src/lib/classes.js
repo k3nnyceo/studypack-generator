@@ -20,6 +20,8 @@ const post = (query, body = {}) => call(query, { method: 'POST', headers: { 'Con
 export const myClasses = async () => (await call('1')).classes
 // { class: { …, isOwner, isMember, myName }, board?, week?, lastWeek? }
 export const openClass = (id) => call(encodeURIComponent(id))
+// For admins: { week, totals, classes } (server/classes.js classStats).
+export const classStats = () => call('1&admin=1')
 export const classPack = async (id) => (await call(`${encodeURIComponent(id)}&pack=1`)).guide
 export const startClass = async ({ name, displayName, packId }) => (await post('1', { name, displayName, packId: packId || undefined })).class
 export const joinClass = (id, displayName) => post(`${encodeURIComponent(id)}&join=1`, { displayName })
