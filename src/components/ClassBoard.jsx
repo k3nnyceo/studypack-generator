@@ -1,7 +1,7 @@
-import { ArrowLeft, BookOpen, Crown, LogOut, Plus, RefreshCw, Trash2, Trophy, Users, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Crown, LogOut, Megaphone, Plus, RefreshCw, Trash2, Trophy, Users, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MAX_CLASS_NAME, MAX_DAY_MINUTES, MAX_NAME, POINTS } from '../lib/classBoard.js'
-import { classPack, classUrl, clearPendingClass, deleteClass, inviteText, joinClass, leaveClass, myClasses, openClass, rememberName, removeMember, savedName, startClass } from '../lib/classes.js'
+import { classPack, classUrl, clearPendingClass, deleteClass, dismissNudge, nudgeDismissed, shareNudge, inviteText, joinClass, leaveClass, myClasses, openClass, rememberName, removeMember, savedName, startClass } from '../lib/classes.js'
 import { syncProgressNow } from '../lib/progressSync.js'
 import ShareMenu from './ShareMenu.jsx'
 import SignIn from './SignIn.jsx'
@@ -225,6 +225,8 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
   // Bumped to load the board again (after joining, removing, or Refresh).
   const [version, setVersion] = useState(0)
   const load = () => setVersion((v) => v + 1)
+  // Set when the starter hides the share nudge (kept in storage until next week).
+  const [, setNudgeHidden] = useState(false)
   useEffect(() => {
     let live = true
     syncProgressNow()
@@ -270,6 +272,8 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
 
   const inLibrary = c.pack && entries.find((e) => e.fingerprint === c.pack.fingerprint)
   const leader = data.board[0]
+  // The starter's nudge to share again takes the place of the plain share buttons.
+  const nudge = c.isOwner && !nudgeDismissed(c.id, data.week) ? shareNudge({ name: c.name, members: c.members, lastWeek: data.lastWeek, week: data.week }) : null
   return (
     <div className="space-y-6">
       {back}
@@ -281,7 +285,7 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
               {c.members} student{c.members === 1 ? '' : 's'} · started by {c.ownerName}
             </p>
           </div>
-          <ShareMenu text={inviteText(c.name)} url={classUrl(c.id)} size="sm" />
+          {!nudge && <ShareMenu text={inviteText(c.name)} url={classUrl(c.id)} size="sm" />}
         </div>
         {c.pack && (
           <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-brand-50 p-3">
@@ -301,6 +305,17 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
           </div>
         )}
       </section>
+
+      {nudge && (
+        <ShareNudge
+          nudge={nudge}
+          url={classUrl(c.id)}
+          onHide={() => {
+            dismissNudge(c.id, data.week)
+            setNudgeHidden(true)
+          }}
+        />
+      )}
 
       {data.lastWeek?.length > 0 && (
         <p className="flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -435,6 +450,33 @@ function JoinCard({ c, user, online, back, onJoined }) {
 }
 
 const short = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })
+// For the class starter: share the link again (src/lib/classes.js
+// shareNudge), with a message to post. Hidden until next week on X.
+function ShareNudge({ nudge, url, onHide }) {
+  return (
+    <section className="rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100 sm:p-5" aria-labelledby="nudge-title">
+      <div className="flex items-start gap-3">
+        <Megaphone className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h3 id="nudge-title" className="font-bold text-stone-900">
+            {nudge.title}
+          </h3>
+          <p className="mt-1 text-sm text-stone-600">{nudge.body}</p>
+          <ShareMenu text={nudge.text} url={url} size="sm" className="mt-3" />
+        </div>
+        <button
+          type="button"
+          aria-label="Hide until next week"
+          className="-mt-1 -mr-1 rounded-lg p-1.5 text-stone-400 hover:bg-brand-100 hover:text-stone-700"
+          onClick={onHide}
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+    </section>
+  )
+}
+
 function weekLabel(week) {
   if (!week) return ''
   return `${short.format(week.start)} – ${short.format(week.end - 1)}`

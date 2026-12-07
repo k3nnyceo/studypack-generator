@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-class-nudge',
+    title: 'Started a class? A ready message for the group',
+    body: 'Your class page now has a message to post when it helps most: on Monday, who came top last week; before that, a reminder for classmates who missed the link. One tap to send on WhatsApp.',
+    cta: { label: 'Open my classes', view: 'class' },
+  },
+  {
     id: '2026-12-mind-map',
     title: 'A mind map of every pack',
     body: 'Open a pack and tap Map: every module and key term on one screen, with lines showing how the topics connect. Tap a term for its meaning. Great for last-minute revision.',

@@ -7,6 +7,7 @@ import { cleanName, rank, scoreWeek, weekRange } from '../src/lib/classBoard.js'
 import { handleLibraryRequest, memoryLibraryStore } from './library.js'
 import { classNudge, classStats, handleClasses, MAX_OWNED, memoryClassStore } from './classes.js'
 import { reminderFor } from './reminders.js'
+import { shareNudge } from '../src/lib/classes.js'
 
 // Wednesday 10 December 2026, 12:00 in Lagos.
 const NOW = Date.UTC(2026, 11, 10, 11)
@@ -286,4 +287,21 @@ test('admins see every class: who joined, who studied this week and last', async
   await handleClasses({ method: 'GET' }, res, new URLSearchParams('class=1&admin=1'), null, { store: classes, library, user: admin, env: { ADMIN_EMAILS: 'boss@example.com' } })
   assert.equal(res.status, 200)
   assert.equal(res.body.totals.classes, 2)
+})
+
+test('the starter is nudged to share again: new week, alone, or a small class', () => {
+  const week = weekRange(NOW) // Wednesday: day 3 of the week
+  const monday = weekRange(NOW).start + HOUR
+  const lastWeek = [{ name: 'Chiamaka', points: 351 }]
+  const fresh = shareNudge({ name: 'EEE 207', members: 12, lastWeek, week, now: monday })
+  assert.equal(fresh.kind, 'week')
+  assert.match(fresh.text, /Last week in EEE 207: Chiamaka came top with 351 points/)
+  // Later in the week, or with nobody scoring last week: about growing the class.
+  assert.equal(shareNudge({ name: 'EEE 207', members: 12, lastWeek, week, now: NOW }).kind, 'grow')
+  assert.equal(shareNudge({ name: 'EEE 207', members: 12, lastWeek: [], week, now: monday }).kind, 'grow')
+  assert.match(shareNudge({ name: 'EEE 207', members: 12, week, now: NOW }).title, /^12 joined/)
+  assert.equal(shareNudge({ name: 'EEE 207', members: 1, week, now: NOW }).kind, 'alone')
+  // A big class isn't nudged mid-week.
+  assert.equal(shareNudge({ name: 'EEE 207', members: 30, week, now: NOW }), null)
+  assert.equal(shareNudge({ name: 'EEE 207', members: 30, lastWeek, week, now: monday }).kind, 'week')
 })
