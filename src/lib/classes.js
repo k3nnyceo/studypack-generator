@@ -36,6 +36,9 @@ export const inviteText = (name) => `Join our StudyPack class “${name}”: see
 // null. Early in a new week, with last week's result to post; while it's only
 // them; and while the class is still small. `text` is the message to share
 // (the link goes after it). One a week at most: see nudgeDismissed.
+// The message posted with last week's result (and its picture).
+export const winnerText = (name, lastWeek) =>
+  `🏆 Last week in ${name}: ${lastWeek.map((w) => w.name).join(' & ')} came top with ${lastWeek[0].points} points. The table is back to zero, so anyone can win this week. Join here:`
 const NEW_WEEK_DAYS = 3
 const SMALL_CLASS = 30
 export function shareNudge({ name, members, lastWeek = [], week, now = Date.now() }) {
@@ -44,8 +47,8 @@ export function shareNudge({ name, members, lastWeek = [], week, now = Date.now(
     return {
       kind: 'week',
       title: 'New week: post last week’s result',
-      body: `${top} came top last week. Posting it in the class group gets everyone going again.`,
-      text: `🏆 Last week in ${name}: ${top} came top with ${lastWeek[0].points} points. The table is back to zero, so anyone can win this week. Join here:`,
+      body: `${top} came top last week. Post the picture on your status, or the message in the class group.`,
+      text: winnerText(name, lastWeek),
     }
   }
   if (members <= 1) {

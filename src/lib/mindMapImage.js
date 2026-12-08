@@ -71,8 +71,12 @@ export function mapSvg(guide, { site = 'studypack-generator.vercel.app' } = {}) 
 // The picture as a PNG Blob (browser only), drawn at twice the size so the
 // small labels stay sharp when zoomed in on a phone.
 const SCALE = 2
-export async function mapPng(guide, options) {
-  const svg = new Blob([mapSvg(guide, options)], { type: 'image/svg+xml' })
+export const mapPng = (guide, options) => imageFromSvg(mapSvg(guide, options), WIDTH, HEIGHT)
+
+// Any SVG text drawn into an image Blob (browser only), at twice its size:
+// a PNG, or a JPEG (`type`) where a gradient would make a PNG too heavy.
+export async function imageFromSvg(svgText, width, height, type = 'image/png') {
+  const svg = new Blob([svgText], { type: 'image/svg+xml' })
   const url = URL.createObjectURL(svg)
   try {
     const img = new Image()
@@ -80,10 +84,10 @@ export async function mapPng(guide, options) {
     img.src = url
     await img.decode()
     const canvas = document.createElement('canvas')
-    canvas.width = WIDTH * SCALE
-    canvas.height = HEIGHT * SCALE
-    canvas.getContext('2d').drawImage(img, 0, 0, WIDTH * SCALE, HEIGHT * SCALE)
-    return await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Couldn’t make the picture.'))), 'image/png'))
+    canvas.width = width * SCALE
+    canvas.height = height * SCALE
+    canvas.getContext('2d').drawImage(img, 0, 0, width * SCALE, height * SCALE)
+    return await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Couldn’t make the picture.'))), type, 0.9))
   } finally {
     URL.revokeObjectURL(url)
   }

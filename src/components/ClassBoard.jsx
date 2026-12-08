@@ -1,8 +1,9 @@
-import { ArrowLeft, BookOpen, Crown, LogOut, Megaphone, Plus, RefreshCw, Trash2, Trophy, Users, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Crown, ImageDown, LogOut, Megaphone, Plus, RefreshCw, Trash2, Trophy, Users, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MAX_CLASS_NAME, MAX_DAY_MINUTES, MAX_NAME, POINTS } from '../lib/classBoard.js'
-import { classPack, classUrl, clearPendingClass, deleteClass, dismissNudge, nudgeDismissed, shareNudge, inviteText, joinClass, leaveClass, myClasses, openClass, rememberName, removeMember, savedName, startClass } from '../lib/classes.js'
+import { classPack, classUrl, clearPendingClass, deleteClass, dismissNudge, nudgeDismissed, shareNudge, inviteText, winnerText, joinClass, leaveClass, myClasses, openClass, rememberName, removeMember, savedName, startClass } from '../lib/classes.js'
 import { syncProgressNow } from '../lib/progressSync.js'
+import { winnerFileName, winnerJpeg } from '../lib/winnerImage.js'
 import ShareMenu from './ShareMenu.jsx'
 import SignIn from './SignIn.jsx'
 import { Button, Disclosure, Eyebrow } from './ui.jsx'
@@ -310,6 +311,7 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
         <ShareNudge
           nudge={nudge}
           url={classUrl(c.id)}
+          picture={nudge.kind === 'week' && data.lastTop?.length > 0 ? <WinnerPicture c={c} data={data} primary /> : null}
           onHide={() => {
             dismissNudge(c.id, data.week)
             setNudgeHidden(true)
@@ -318,10 +320,15 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
       )}
 
       {data.lastWeek?.length > 0 && (
-        <p className="flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <Crown className="size-4 shrink-0" aria-hidden />
-          Last week’s top: <span className="font-semibold">{data.lastWeek.map((w) => w.name).join(' & ')}</span> with {data.lastWeek[0].points} points
-        </p>
+        <div className="space-y-2.5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="flex items-center gap-2">
+            <Crown className="size-4 shrink-0" aria-hidden />
+            <span>
+              Last week’s top: <span className="font-semibold">{data.lastWeek.map((w) => w.name).join(' & ')}</span> with {data.lastWeek[0].points} points
+            </span>
+          </p>
+          {!nudge && data.lastTop?.length > 0 && <WinnerPicture c={c} data={data} />}
+        </div>
       )}
 
       <section className="card overflow-hidden" aria-labelledby="board-title">
@@ -452,7 +459,7 @@ function JoinCard({ c, user, online, back, onJoined }) {
 const short = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })
 // For the class starter: share the link again (src/lib/classes.js
 // shareNudge), with a message to post. Hidden until next week on X.
-function ShareNudge({ nudge, url, onHide }) {
+function ShareNudge({ nudge, url, picture, onHide }) {
   return (
     <section className="rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100 sm:p-5" aria-labelledby="nudge-title">
       <div className="flex items-start gap-3">
@@ -462,6 +469,7 @@ function ShareNudge({ nudge, url, onHide }) {
             {nudge.title}
           </h3>
           <p className="mt-1 text-sm text-stone-600">{nudge.body}</p>
+          {picture && <div className="mt-3">{picture}</div>}
           <ShareMenu text={nudge.text} url={url} size="sm" className="mt-3" />
         </div>
         <button
@@ -480,4 +488,46 @@ function ShareNudge({ nudge, url, onHide }) {
 function weekLabel(week) {
   if (!week) return ''
   return `${short.format(week.start)} – ${short.format(week.end - 1)}`
+}
+
+// Last week's winner as a picture (src/lib/winnerImage.js): the phone's share
+// sheet with the picture and the message, so it can go straight to WhatsApp
+// Status; where there's no such sheet (most laptops), it's saved instead.
+function WinnerPicture({ c, data, primary = false }) {
+  const [state, setState] = useState('') // '' | 'busy' | 'saved' | error message
+  async function share() {
+    setState('busy')
+    try {
+      const url = classUrl(c.id)
+      const blob = await winnerJpeg({ className: c.name, top: data.lastTop, week: data.week, site: new URL(url).host })
+      const file = new File([blob], winnerFileName(c.name), { type: 'image/jpeg' })
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text: `${winnerText(c.name, data.lastWeek)} ${url}` })
+        setState('')
+      } else {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(file)
+        a.download = file.name
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+        setState('saved')
+      }
+    } catch (err) {
+      // Closing the share sheet isn't an error.
+      setState(err?.name === 'AbortError' ? '' : 'Couldn’t make the picture. Please try again.')
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Button size="sm" variant={primary ? 'primary' : 'secondary'} icon={ImageDown} disabled={state === 'busy'} onClick={share}>
+        {state === 'busy' ? 'Making it…' : 'Share the winner picture'}
+      </Button>
+      {state === 'saved' && <span className="text-xs text-stone-600">Saved to your downloads.</span>}
+      {state && state !== 'busy' && state !== 'saved' && (
+        <span role="alert" className="text-xs text-red-700">
+          {state}
+        </span>
+      )}
+    </div>
+  )
 }

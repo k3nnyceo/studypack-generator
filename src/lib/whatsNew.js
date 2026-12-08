@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-class-winner',
+    title: 'Post your class winner on Status',
+    body: 'In a class, tap “Share the winner picture” for a picture of last week’s top three, ready for WhatsApp Status. Came top yourself? Show it off.',
+    cta: { label: 'Open my classes', view: 'class' },
+  },
+  {
     id: '2026-12-class-nudge',
     title: 'Started a class? A ready message for the group',
     body: 'Your class page now has a message to post when it helps most: on Monday, who came top last week; before that, a reminder for classmates who missed the link. One tap to send on WhatsApp.',

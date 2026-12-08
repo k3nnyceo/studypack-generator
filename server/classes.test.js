@@ -7,7 +7,8 @@ import { cleanName, rank, scoreWeek, weekRange } from '../src/lib/classBoard.js'
 import { handleLibraryRequest, memoryLibraryStore } from './library.js'
 import { classNudge, classStats, handleClasses, MAX_OWNED, memoryClassStore } from './classes.js'
 import { reminderFor } from './reminders.js'
-import { shareNudge } from '../src/lib/classes.js'
+import { shareNudge, winnerText } from '../src/lib/classes.js'
+import { winnerFileName, winnerSvg } from '../src/lib/winnerImage.js'
 
 // Wednesday 10 December 2026, 12:00 in Lagos.
 const NOW = Date.UTC(2026, 11, 10, 11)
@@ -304,4 +305,44 @@ test('the starter is nudged to share again: new week, alone, or a small class', 
   // A big class isn't nudged mid-week.
   assert.equal(shareNudge({ name: 'EEE 207', members: 30, week, now: NOW }), null)
   assert.equal(shareNudge({ name: 'EEE 207', members: 30, lastWeek, week, now: monday }).kind, 'week')
+})
+
+test('members get last week’s top three for the winner picture', async () => {
+  const { library, store, study } = await classOf({ ada: 50, bola: 40, chi: 40, dayo: 5, efe: 0 })
+  await study((m) => ({ '2026-12-08': m }))
+  const res = {
+    writeHead(status) {
+      this.status = status
+    },
+    setHeader() {},
+    end(text) {
+      this.body = JSON.parse(text)
+    },
+  }
+  const params = new URLSearchParams('class=abcdefgh')
+  await handleClasses({ method: 'GET' }, res, params, null, { store, library, user: { id: 'ada' }, now: NOW + 7 * 24 * HOUR })
+  assert.equal(res.status, 200)
+  assert.deepEqual(res.body.lastTop, [
+    { place: 1, name: 'Ada', points: 50 },
+    { place: 2, name: 'Bola', points: 40 },
+    { place: 2, name: 'Chi', points: 40 },
+  ])
+  assert.deepEqual(res.body.lastWeek, [{ name: 'Ada', points: 50 }])
+})
+
+test('the winner picture: class, winner, points, the next places, and the week', () => {
+  const week = weekRange(NOW)
+  const top = [
+    { place: 1, name: 'Chiamaka', points: 305 },
+    { place: 2, name: 'Tunde <3', points: 165 },
+    { place: 3, name: 'Ifeoma', points: 105 },
+  ]
+  const svg = winnerSvg({ className: 'EEE 207 Group B', top, week })
+  assert.match(svg, /^<svg[^>]+width="1080" height="1350"/)
+  for (const text of ['EEE 207 Group B', 'LAST WEEK’S WINNER', 'Chiamaka', '305 points', 'Tunde &lt;3', '165 pts', 'Ifeoma', '30 Nov – 6 Dec', 'studypack-generator.vercel.app']) assert.ok(svg.includes(text), text)
+  // A tie at the top: both names, and no runners-up box.
+  const tied = winnerSvg({ className: 'MTH 101', top: [{ place: 1, name: 'Ada', points: 50 }, { place: 1, name: 'Bola', points: 50 }], week })
+  assert.ok(tied.includes('Ada &amp; Bola') && tied.includes('TOP OF THE CLASS') && !tied.includes(' pts<'))
+  assert.equal(winnerFileName('EEE 207: Group B!'), 'eee-207-group-b-winner.jpg')
+  assert.ok(winnerText('MTH 101', [{ name: 'Ada', points: 50 }, { name: 'Bola', points: 50 }]).startsWith('🏆 Last week in MTH 101: Ada & Bola came top with 50 points.'))
 })

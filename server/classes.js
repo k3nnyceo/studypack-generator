@@ -6,7 +6,7 @@
 // library; then quiz and flashcard points count only from that pack.
 //
 //   GET  ?class=1                      { classes }  the student's classes
-//   GET  ?class=<id>                   { class, board?, lastWeek? }
+//   GET  ?class=<id>                   { class, board?, lastWeek?, lastTop? }
 //                                      (the board for members; a preview else)
 //                                      (signed out: classPreview(), the name,
 //                                      starter, size and pack title only)
@@ -163,6 +163,8 @@ export async function buildBoard(store, library, c, now = Date.now()) {
 
 // Last week's top (several if tied), or none if nobody scored.
 const winners = (rows = []) => rows.filter((r) => r.place === 1 && r.points > 0).map((r) => ({ name: r.name, points: r.points }))
+// Last week's first three places (more if tied, at most 6), for the winner picture.
+const podium = (rows = []) => rows.filter((r) => r.place <= 3 && r.points > 0).slice(0, 6).map((r) => ({ place: r.place, name: r.name, points: r.points }))
 
 const summary = (c, count) => ({ id: c.id, name: c.name, ownerName: c.ownerName, pack: c.pack ?? null, members: count, createdAt: c.createdAt })
 
@@ -264,6 +266,7 @@ export async function handleClasses(req, res, params, body, { store, library, us
         week: board.week,
         board: board.rows.map(({ user: id, ...row }) => ({ ...row, me: id === user.id })),
         lastWeek: winners(board.last),
+        lastTop: podium(board.last),
       })
     }
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' })
