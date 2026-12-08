@@ -80,6 +80,8 @@ export const fetchPaper = async (id) => (await call(`&id=${encodeURIComponent(id
 // -> { id, existing }
 export const sharePaper = (paper) => post('', { paper })
 export const reportPaper = (id, reason) => post(`&report=${encodeURIComponent(id)}`, { reason })
+// Ask for a course the bank hasn't got -> { asked } (how many students have).
+export const askForPaper = (course, university = '') => post('&ask=1', { course: cleanCourse(course), university })
 export const moderation = () => call('&admin=1')
 export const setPaperHidden = (id, hidden) => post(`&${hidden ? 'hide' : 'show'}=${encodeURIComponent(id)}`, {})
 
@@ -110,5 +112,23 @@ export function rememberUniversity(name) {
     localStorage.setItem(UNI_KEY, name)
   } catch {
     // Storage blocked: they type it again next time.
+  }
+}
+
+// Courses this student asked for, remembered on this device.
+const ASKED_KEY = 'studypack.bank-asked.v1'
+export function askedBefore(course) {
+  try {
+    return JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]').includes(cleanCourse(course))
+  } catch {
+    return false
+  }
+}
+export function rememberAsked(course) {
+  try {
+    const list = JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]').filter((c) => c !== cleanCourse(course))
+    localStorage.setItem(ASKED_KEY, JSON.stringify([cleanCourse(course), ...list].slice(0, 50)))
+  } catch {
+    // Storage blocked: the button shows again next time; the server counts them once anyway.
   }
 }

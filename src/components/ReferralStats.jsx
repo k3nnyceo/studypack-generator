@@ -306,6 +306,23 @@ function BankModeration() {
         {data && <span className="text-sm font-semibold text-stone-500">{data.total} shared</span>}
       </h2>
       {error && <p className="text-sm text-rose-700">{error}</p>}
+      {data?.asks?.length > 0 && (
+        <div className="card space-y-2 p-4">
+          <p className="font-semibold text-stone-900">Most asked for</p>
+          <ul className="divide-y divide-stone-100 text-sm">
+            {data.asks.map((a) => (
+              <li key={a.course} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2">
+                <span className="font-semibold text-stone-900">{a.course}</span>
+                <span className="text-stone-600">
+                  {a.count} ask{a.count === 1 ? '' : 's'}
+                </span>
+                {a.papers > 0 ? <Badge tone="emerald">{a.papers} in the bank</Badge> : <Badge tone="amber">None yet</Badge>}
+                {a.universities.length > 0 && <span className="w-full text-xs text-stone-500">{a.universities.map((u) => `${u.name} (${u.count})`).join(', ')}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {data?.papers.length === 0 && <p className="text-sm text-stone-500">No reported papers.</p>}
       {data?.papers.length > 0 && (
         <ul className="space-y-2">

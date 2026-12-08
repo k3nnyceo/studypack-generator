@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { handleLibraryRequest } from './library.js'
-import { cleanCourse, cleanYear, REPORTS_TO_HIDE, SHARES_PER_DAY, validatePaper } from './paperBank.js'
+import { ASKS_PER_DAY, cleanCourse, cleanYear, REPORTS_TO_HIDE, SHARES_PER_DAY, validatePaper } from './paperBank.js'
 import { memoryStore } from './usageLimits.js'
 
 const env = { ADMIN_EMAILS: 'boss@example.com' }
@@ -115,4 +115,46 @@ test('reports need a known reason', async () => {
   const { id } = (await call(store, 'POST', '', { body: { paper: paper() } })).data
   assert.equal((await call(store, 'POST', `&report=${id}`, { body: { reason: 'meh' } })).status, 400)
   assert.equal((await call(store, 'POST', '&report=abcdef123456', { body: { reason: 'wrong' } })).status, 404)
+})
+
+test('asking for a missing paper counts each student once and shows admins the most asked', async () => {
+  const store = memoryStore()
+  const ask = (user, headers = {}) =>
+    handleLibraryRequest(
+      { method: 'POST', url: '/api/library?bank=1&ask=1', headers },
+      { writeHead() {}, setHeader() {}, end() {} },
+      { course: 'mth101', university: 'University of Ibadan' },
+      { bankStore: store, getUser: async () => user, env },
+    )
+  await ask({ id: 'u1' })
+  await ask({ id: 'u1' })
+  await ask(null, { 'x-forwarded-for': '1.2.3.4' })
+  await ask(null, { 'x-forwarded-for': '1.2.3.4' })
+
+  const found = await call(store, 'GET', '&course=MTH%20101', { user: null })
+  assert.deepEqual(found.data, { papers: [], asked: 2 })
+  const again = await call(store, 'POST', '&ask=1', { body: { course: 'MTH 101' } })
+  assert.equal(again.data.already, true)
+  assert.equal((await call(store, 'POST', '&ask=1', { body: { course: 'x' } })).status, 400)
+
+  const overview = await call(store, 'GET', '', { user: null })
+  assert.deepEqual(overview.data.wanted, [{ course: 'MTH 101', count: 2 }])
+
+  const admin = await call(store, 'GET', '&admin=1', { user: { id: 'boss', email: 'boss@example.com' } })
+  assert.equal(admin.data.asks[0].course, 'MTH 101')
+  assert.equal(admin.data.asks[0].papers, 0)
+  assert.deepEqual(admin.data.asks[0].universities, [{ name: 'University of Ibadan', count: 2 }])
+
+  // Once a paper is shared, the course leaves the wanted list but admins still see the asks.
+  await call(store, 'POST', '', { body: { paper: paper({ course: 'MTH 101' }) } })
+  assert.deepEqual((await call(store, 'GET', '', { user: null })).data.wanted, [])
+  assert.equal((await call(store, 'GET', '&admin=1', { user: { id: 'boss', email: 'boss@example.com' } })).data.asks[0].papers, 1)
+})
+
+test('a student can only ask for so many papers a day', async () => {
+  const store = memoryStore()
+  for (let i = 0; i < ASKS_PER_DAY; i++) assert.equal((await call(store, 'POST', '&ask=1', { body: { course: `ABC ${100 + i}` } })).status, 200)
+  const over = await call(store, 'POST', '&ask=1', { body: { course: 'ABC 999' } })
+  assert.equal(over.status, 429)
+  assert.equal((await call(store, 'GET', '&course=ABC%20999', { user: null })).data.asked, 0)
 })

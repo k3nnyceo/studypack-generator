@@ -5,11 +5,14 @@
 //
 //   GET  ?bank=1                     { papers: [summary], courses: [{ course, count }] }
 //                                    the newest papers and every course with any
-//   GET  ?bank=1&course=EEE 207      { papers: [summary] } that course's papers
+//   GET  ?bank=1&course=EEE 207      { papers: [summary], asked } that course's papers, and
+//                                    how many students asked for it
 //   GET  ?bank=1&id=<id>             { paper } one paper, with its questions
 //   POST ?bank=1 { paper }           share a solved paper (signed in) -> { id, existing }
 //   POST ?bank=1&report=<id> { reason }    report a problem (signed in)
-//   GET  ?bank=1&admin=1             reported and hidden papers (admins)
+//   POST ?bank=1&ask=1 { course, university }  ask for a paper the bank hasn't got -> { asked }
+//   GET  ?bank=1&admin=1             reported and hidden papers, and the most-asked
+//                                    courses (admins)
 //   POST ?bank=1&hide=<id> / &show=<id>    hide or bring back a paper (admins)
 //
 // Browsing needs no account, so a shared link works for anyone. Only the
@@ -21,7 +24,9 @@
 // In Upstash: one hash of summaries (studypack:bank:index), one key per paper
 // (studypack:bank:paper:<id>), a set of reporters per paper, a key per paper
 // fingerprint so the same paper isn't listed twice, and a daily share count
-// per account.
+// per account. Asking for a paper needs no account: each student (account,
+// or a hashed IP address when signed out) counts once per course, in one hash
+// of courses (studypack:bank:asks).
 import { createHash, randomBytes } from 'node:crypto'
 import { sendJson } from './http.js'
 import { isAdmin } from './referrals.js'
@@ -35,16 +40,27 @@ const paperKey = (id) => `studypack:bank:paper:${id}`
 const reportsKey = (id) => `studypack:bank:reports:${id}`
 const printKey = (print) => `studypack:bank:print:${print}`
 const sharesKey = (user, day) => `studypack:bank:shares:${user}:${day}`
+const ASKS = 'studypack:bank:asks'
+const askedKey = (who, course) => `studypack:bank:asked:${who}:${course}`
+const askDayKey = (who, day) => `studypack:bank:askday:${who}:${day}`
 
 export const MAX_QUESTIONS = 40
 export const SHARES_PER_DAY = 10
 export const REPORTS_TO_HIDE = 3
+export const ASKS_PER_DAY = 20
+const ASK_MEMORY = 180 * 24 * 60 * 60
+const WANTED_LIMIT = 8
 const LIST_LIMIT = 60
 const MAX_TEXT = 6000
 const MAX_STEPS = 30
 const ID = /^[a-z0-9]{6,24}$/
 const DAY = 24 * 60 * 60
 export const REPORT_REASONS = ['wrong', 'unreadable', 'not-a-paper', 'personal']
+
+function clientIp(req) {
+  const forwarded = req.headers?.['x-forwarded-for']
+  return (typeof forwarded === 'string' && forwarded.split(',')[0].trim()) || req.socket?.remoteAddress || 'unknown'
+}
 
 export function bankStoreFromEnv(env = process.env) {
   const redis = redisFromEnv(env)
@@ -124,14 +140,20 @@ export async function listPapers(store, { course, university } = {}) {
     for (const s of all) counts.set(s.course, (counts.get(s.course) ?? 0) + 1)
     const courses = [...counts].map(([c, count]) => ({ course: c, count })).sort((a, b) => b.count - a.count || a.course.localeCompare(b.course))
     const universities = [...new Set(all.map((s) => s.university))].sort()
-    return { papers: all.sort(byNewest).slice(0, LIST_LIMIT).map(publicSummary), courses, universities }
+    const wanted = Object.values(await store.hgetall(ASKS))
+      .filter((a) => a && !counts.has(a.course))
+      .sort((a, b) => b.count - a.count || b.last - a.last)
+      .slice(0, WANTED_LIMIT)
+      .map((a) => ({ course: a.course, count: a.count }))
+    return { papers: all.sort(byNewest).slice(0, LIST_LIMIT).map(publicSummary), courses, universities, wanted }
   }
   const wanted = cleanCourse(course)
   const papers = all
     .filter((s) => s.course === wanted || s.course.replace(' ', '') === wanted.replace(' ', ''))
     .filter((s) => !university || sameUni(s.university, university))
     .sort((a, b) => (b.year || '').localeCompare(a.year || '') || byNewest(a, b))
-  return { papers: papers.map(publicSummary) }
+  const ask = await store.hget(ASKS, wanted)
+  return { papers: papers.map(publicSummary), asked: ask?.count ?? 0 }
 }
 
 export async function getPaper(store, id) {
@@ -172,6 +194,47 @@ export async function reportPaper(store, user, id, reason) {
   return { status: 200, ok: true }
 }
 
+// A student asks for a course's papers. `who` is their account id, or a
+// hashed IP address when signed out; each counts once per course.
+export async function askForPaper(store, who, input, now = Date.now()) {
+  const course = cleanCourse(clean(input?.course, 80))
+  if (course.length < 3) return { status: 400, error: 'Add the course code, e.g. EEE 207.' }
+  const university = clean(input?.university, 80).replace(/\s+/g, ' ')
+  const current = await store.hget(ASKS, course)
+  if (!(await store.claim(askedKey(who, course), ASK_MEMORY))) return { status: 200, asked: current?.count ?? 1, already: true }
+  const day = new Date(now).toISOString().slice(0, 10)
+  if ((await store.add(askDayKey(who, day), 1, DAY)) > ASKS_PER_DAY) {
+    await store.unclaim(askedKey(who, course))
+    return { status: 429, error: 'You’ve asked for a lot of papers today. Try again tomorrow.' }
+  }
+  const unis = { ...current?.unis }
+  if (university) unis[university] = (unis[university] ?? 0) + 1
+  const next = { course, count: (current?.count ?? 0) + 1, unis, first: current?.first ?? now, last: now }
+  await store.hset(ASKS, course, next)
+  return { status: 200, asked: next.count }
+}
+
+// Admins: the most-asked courses, with how many papers each has now.
+export async function mostAsked(store, limit = 30) {
+  const [asks, index] = await Promise.all([store.hgetall(ASKS), store.hgetall(INDEX)])
+  const have = new Map()
+  for (const s of Object.values(index)) if (s && !s.hidden) have.set(s.course, (have.get(s.course) ?? 0) + 1)
+  return Object.values(asks)
+    .filter(Boolean)
+    .sort((a, b) => b.count - a.count || b.last - a.last)
+    .slice(0, limit)
+    .map((a) => ({
+      course: a.course,
+      count: a.count,
+      last: a.last,
+      papers: have.get(a.course) ?? 0,
+      universities: Object.entries(a.unis ?? {})
+        .sort((x, y) => y[1] - x[1])
+        .slice(0, 3)
+        .map(([name, n]) => ({ name, count: n })),
+    }))
+}
+
 // Admins: papers with reports or hidden, newest first, with the reasons.
 export async function moderationList(store) {
   const all = Object.values(await store.hgetall(INDEX)).filter((s) => s && (s.reports > 0 || s.hidden))
@@ -186,7 +249,7 @@ export async function moderationList(store) {
     }),
   )
   const total = Object.keys(await store.hgetall(INDEX)).length
-  return { papers, total }
+  return { papers, total, asks: await mostAsked(store) }
 }
 
 // Hiding takes a paper out of the bank; showing it again marks it reviewed,
@@ -219,6 +282,11 @@ export async function handleBank(req, res, params, body, { store, getUser, env =
     }
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' })
     const user = await getUser(req)
+    if (params.has('ask')) {
+      const who = user?.id ?? `ip${createHash('sha256').update(`${env.IP_HASH_SALT ?? ''}:${clientIp(req)}`).digest('hex').slice(0, 24)}`
+      const { status, ...rest } = await askForPaper(store, who, body)
+      return sendJson(res, status, rest)
+    }
     if (!user) return sendJson(res, 401, { error: 'Sign in to share or report a paper.' })
     const target = params.get('report') ?? params.get('hide') ?? params.get('show')
     if (target !== null && !ID.test(target)) return sendJson(res, 400, { error: 'Invalid paper id.' })
