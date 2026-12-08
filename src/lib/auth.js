@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { GOOGLE_CLIENT_ID, SIGN_IN_ENABLED } from '../config.js'
+import { APPLE_CLIENT_ID, GOOGLE_CLIENT_ID, SIGN_IN_ENABLED } from '../config.js'
 import { storedReferral } from './referral.js'
 
 // Sign-in, with Google or with a code sent by email. Google's button gives
@@ -56,6 +56,44 @@ export async function setAccountPassword(password) {
 }
 
 export const MIN_PASSWORD = 8 // server/passwords.js
+
+// Sign in with Apple: Apple's script opens its sign-in in a popup and gives
+// back an ID token, which /api/auth checks like Google's. Throws with a
+// message to show, or with `cancelled` when they closed the popup.
+let appleReady
+function loadApple() {
+  if (!appleReady) {
+    appleReady = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js'
+      script.async = true
+      script.onload = () => {
+        window.AppleID.auth.init({ clientId: APPLE_CLIENT_ID, scope: 'name email', redirectURI: `${window.location.origin}/`, usePopup: true })
+        resolve(window.AppleID.auth)
+      }
+      script.onerror = () => {
+        appleReady = null
+        reject(new Error('Couldn’t load Apple sign-in. Check your connection and try again.'))
+      }
+      document.head.append(script)
+    })
+  }
+  return appleReady
+}
+export async function signInWithApple() {
+  const apple = await loadApple()
+  let answer
+  try {
+    answer = await apple.signIn()
+  } catch (err) {
+    // Apple's popup reports closing as an error object, not an Error.
+    if (err?.error === 'popup_closed_by_user' || err?.error === 'user_cancelled_authorize') throw Object.assign(new Error(''), { cancelled: true })
+    throw new Error('Apple sign-in didn’t work. Please try again.')
+  }
+  const name = [answer.user?.name?.firstName, answer.user?.name?.lastName].filter(Boolean).join(' ')
+  const data = await authFetch('POST', { appleToken: answer.authorization?.id_token, name, ref: storedReferral() })
+  onEmailUser(data.user)
+}
 
 // Loads Google Identity Services once and resolves to `google.accounts.id`.
 export function loadGoogle() {

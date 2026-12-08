@@ -107,8 +107,8 @@ export async function accountForEmail(store, email) {
   return id
 }
 
-// The account for a Google sign-in. A Google account that already exists
-// keeps its id; a new one joins an email account with the same address.
+// The account for a Google (or Apple) sign-in. One that already exists keeps
+// its id; a new one joins an account with the same email address.
 export async function accountForGoogle(store, user) {
   const email = normalizeEmail(user.email)
   if (!email) return user.id

@@ -79,6 +79,7 @@ Variables** (values are hidden there; never paste them anywhere public):
 | `STUDY_GUIDE_MODEL`, `STUDY_GUIDE_EFFORT` | Which Claude model writes paid packs, and how hard it thinks | Your choice (see `.env.example`) |
 | `VITE_ENABLE_AI_GENERATION` | Turns the Generate button on (`true`) | — |
 | `VITE_GOOGLE_CLIENT_ID` | Google sign-in | Google Cloud → Credentials |
+| `VITE_APPLE_CLIENT_ID` | Sign in with Apple (off when unset). See “Turning on Sign in with Apple” below | Apple Developer → Identifiers → your Services ID |
 | `SESSION_SECRET` | Signs the sign-in cookie. **Changing it signs everyone out.** | Any long random string |
 | `EMAIL_FROM`, `BREVO_API_KEY` | Sign-in code emails | Brevo |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` (and the other `KV_`/`REDIS_URL`) | The Upstash database | Added by Vercel's Upstash integration; don't edit |
@@ -96,6 +97,30 @@ Paystack's webhook must point to
 `https://studypack-generator.vercel.app/api/paystack-webhook` (Paystack →
 Settings → API Keys & Webhooks), or card renewals and cancellations won't
 reach StudyPack.
+
+### Turning on Sign in with Apple
+
+The code is ready; the button stays hidden until `VITE_APPLE_CLIENT_ID` is set.
+It needs a paid Apple Developer account ($99 a year, developer.apple.com).
+
+1. **Certificates, Identifiers & Profiles → Identifiers → +** → **App IDs** →
+   App. Description `StudyPack`, Bundle ID `ng.studypack.app` (any reverse-domain
+   name you like). Tick **Sign in with Apple**. Continue → Register.
+2. **Identifiers → +** → **Services IDs**. Description `StudyPack web`,
+   identifier `ng.studypack.web`. Register, then open it, tick **Sign in with
+   Apple** → **Configure**:
+   - Primary App ID: the App ID from step 1.
+   - Domains: `studypack-generator.vercel.app`
+   - Return URLs: `https://studypack-generator.vercel.app/`
+   Save → Continue → Save.
+3. In Vercel, add `VITE_APPLE_CLIENT_ID` = the Services ID (`ng.studypack.web`)
+   for Production, then redeploy (it's read when the site is built).
+4. Check: the Sign in menu shows **Sign in with Apple**; signing in opens
+   Apple's popup and comes back signed in.
+
+No private key is needed: StudyPack only checks the ID token Apple signs.
+Students who choose “Hide My Email” get an address ending
+`@privaterelay.appleid.com`; it works like any other address.
 
 ## Changing prices, limits and the exchange rate
 

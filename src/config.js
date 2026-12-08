@@ -11,6 +11,10 @@ export const AI_GENERATION_ENABLED = import.meta.env.VITE_ENABLE_AI_GENERATION =
 export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''
 export const SIGN_IN_ENABLED = Boolean(GOOGLE_CLIENT_ID)
 
+// Apple's Services ID for "Sign in with Apple" (public, like Google's). Unset:
+// no Apple button. Setting it up needs an Apple Developer account (RUNBOOK.md).
+export const APPLE_CLIENT_ID = import.meta.env.VITE_APPLE_CLIENT_ID ?? ''
+
 // StudyPack on X: the footer, the account menu and after a rating.
 export const X_URL = 'https://x.com/studypackhq'
 

@@ -5,7 +5,8 @@
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { handleAuthRequest } from './auth.js'
+import { exportJWK, generateKeyPair, SignJWT, createLocalJWKSet } from 'jose'
+import { handleAuthRequest, verifyAppleToken } from './auth.js'
 import { normalizeEmail } from './emailSignIn.js'
 import { memoryStore } from './usageLimits.js'
 
@@ -15,7 +16,7 @@ const endCooldown = (store, email) => store.unclaim(`studypack:otp:cool:${create
 const env = { SESSION_SECRET: 'test-secret', GOOGLE_CLIENT_ID: 'client' }
 
 // A browser: keeps cookies between calls, like the real one.
-function browser({ store = memoryStore(), ip = '1.2.3.4', verify } = {}) {
+function browser({ store = memoryStore(), ip = '1.2.3.4', verify, verifyApple, extraEnv = {} } = {}) {
   const jar = new Map()
   const sent = []
   const signups = []
@@ -35,9 +36,10 @@ function browser({ store = memoryStore(), ip = '1.2.3.4', verify } = {}) {
     const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ')
     const req = { method, headers: { cookie, 'x-forwarded-for': ip }, socket: {} }
     await handleAuthRequest(req, res, body, {
-      env,
+      env: { ...env, ...extraEnv },
       store,
       verify,
+      verifyApple,
       send: async (message) => sent.push(message),
       onSignIn: (user, ref) => signups.push({ id: user.id, ref }),
     })
@@ -188,4 +190,42 @@ test('a signed-in student sets or changes their password; guesses are limited', 
   // The 11th try in the hour is refused, even with the right password.
   const blocked = await b.call('POST', { action: 'password', email: 'chi@example.com', password: 'long enough' })
   assert.equal(blocked.status, 429)
+})
+
+test('Apple ID tokens: checked against Apple’s keys, for our Services ID', async () => {
+  const { publicKey, privateKey } = await generateKeyPair('RS256')
+  const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256' }] })
+  const token = (claims, { iss = 'https://appleid.apple.com', aud = 'ng.studypack.web' } = {}) =>
+    new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(iss).setAudience(aud).setSubject('001234.abcd').setIssuedAt().setExpirationTime('10m').sign(privateKey)
+
+  const user = await verifyAppleToken(await token({ email: 'ada@privaterelay.appleid.com', email_verified: 'true' }), 'ng.studypack.web', ' Ada Obi ', keys)
+  assert.deepEqual(user, { id: 'ap_001234.abcd', email: 'ada@privaterelay.appleid.com', name: 'Ada Obi', picture: '' })
+  // An unverified address isn't used to link accounts.
+  assert.equal((await verifyAppleToken(await token({ email: 'x@example.com', email_verified: false }), 'ng.studypack.web', '', keys)).email, '')
+  await assert.rejects(verifyAppleToken(await token({}, { aud: 'someone.else' }), 'ng.studypack.web', '', keys))
+  await assert.rejects(verifyAppleToken(await token({}, { iss: 'https://evil.example' }), 'ng.studypack.web', '', keys))
+})
+
+test('Apple sign-in is off until its Services ID is set, then reaches the same account by email', async () => {
+  const store = memoryStore()
+  const off = browser({ store })
+  assert.equal((await off.call('POST', { appleToken: 'x' })).status, 503)
+
+  // Ada already has an email-code account.
+  const a = browser({ store })
+  await a.call('POST', { action: 'email-code', email: 'ada@example.com' })
+  const byCode = await a.call('POST', { action: 'email-verify', email: 'ada@example.com', code: a.lastCode() })
+
+  const verifyApple = async (token, clientId, name) => {
+    assert.equal(clientId, 'ng.studypack.web')
+    if (token !== 'good') throw new Error('bad token')
+    return { id: 'ap_001', email: 'ada@example.com', name, picture: '' }
+  }
+  const b = browser({ store, verifyApple, extraEnv: { APPLE_CLIENT_ID: 'ng.studypack.web' } })
+  assert.equal((await b.call('POST', { appleToken: 'forged' })).status, 401)
+  const signedIn = await b.call('POST', { appleToken: 'good', name: 'Ada' })
+  assert.equal(signedIn.status, 200)
+  assert.equal(signedIn.body.user.id, byCode.body.user.id)
+  assert.equal(signedIn.body.user.name, 'Ada')
+  assert.equal((await b.call('GET')).body.user.id, byCode.body.user.id)
 })

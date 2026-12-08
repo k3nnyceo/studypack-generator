@@ -12,6 +12,9 @@
 //   POST   { action: 'password', email, password, ref? }  sign in -> { user }
 //                          (server/passwords.js)
 //   POST   { action: 'password-set', password }  signed in: set or change it
+//   POST   { appleToken, name?, ref? }  an ID token from "Sign in with Apple"
+//                          (on when APPLE_CLIENT_ID / VITE_APPLE_CLIENT_ID is
+//                          set: the Services ID) -> { user }
 //   GET                    { user, emailSignIn } for the current session;
 //                          `emailSignIn` says whether codes can be sent, and
 //                          `user.hasPassword` whether their address has one
@@ -33,6 +36,26 @@ const CHALLENGE_COOKIE = 'sp_email_code'
 const SESSION_DAYS = 30
 const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com']
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
+const appleKeys = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'))
+
+// Apple's Services ID (public, like Google's client id). Empty: Apple sign-in is off.
+export const appleClientId = (env = process.env) => env.APPLE_CLIENT_ID || env.VITE_APPLE_CLIENT_ID || ''
+
+// Resolves to the user for an Apple ID token, or throws. Apple gives the name
+// only once, to the page, on the first sign-in: it comes separately (`name`).
+// The id is prefixed so it can't meet a Google id. The email may be Apple's
+// private relay address; it still links to an account with the same address.
+export async function verifyAppleToken(token, clientId = appleClientId(), name = '', keys = appleKeys) {
+  const { payload } = await jwtVerify(token, keys, { issuer: 'https://appleid.apple.com', audience: clientId })
+  if (!payload.sub) throw new Error('No Apple account id')
+  const verified = payload.email_verified === true || payload.email_verified === 'true'
+  return {
+    id: `ap_${payload.sub}`,
+    email: verified && typeof payload.email === 'string' ? payload.email : '',
+    name: typeof name === 'string' ? name.trim().slice(0, 80) : '',
+    picture: '',
+  }
+}
 
 // The OAuth client id is public (the browser needs it too), so the frontend's
 // build variable is reused rather than setting it twice.
@@ -83,6 +106,7 @@ export async function handleAuthRequest(
   {
     env = process.env,
     verify = verifyGoogleCredential,
+    verifyApple = verifyAppleToken,
     store = getStore(),
     send = (message) => sendEmail(message, { env }),
     onSignIn = (user, ref) => recordSignup(store, user.id, ref),
@@ -157,6 +181,22 @@ export async function handleAuthRequest(
     const user = { id: await accountForEmail(store, email), email, name: '', picture: '' }
     const extra = { hasPassword: newPassword ? true : await hasPassword(store, email).catch(() => false) }
     return startSession(res, user, body.ref, { key, env, onSignIn, clearChallenge: true, extra })
+  }
+
+  if (typeof body?.appleToken === 'string') {
+    const appleId = appleClientId(env)
+    if (!key || !appleId) return sendJson(res, 503, { error: 'Apple sign-in isn’t available right now. Please sign in another way.' })
+    let user
+    try {
+      user = await verifyApple(body.appleToken, appleId, body.name)
+    } catch (err) {
+      console.error('[auth] Apple sign-in rejected:', err.message)
+      return sendJson(res, 401, { error: 'Apple sign-in didn’t work. Please try again.' })
+    }
+    // Same address as another account: the same account (as with Google).
+    if (store && user.email) user = { ...user, id: await accountForGoogle(store, user).catch(() => user.id) }
+    const extra = store ? { hasPassword: await hasPassword(store, normalizeEmail(user.email)).catch(() => false) } : {}
+    return startSession(res, user, body.ref, { key, env, onSignIn, extra })
   }
 
   const clientId = googleClientId(env)
