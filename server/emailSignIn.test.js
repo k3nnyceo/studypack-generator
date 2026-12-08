@@ -139,3 +139,53 @@ test('without an email service in production, email sign-in is off', async () =>
   assert.equal(normalizeEmail('a@b'), '', 'needs a domain with a dot')
   assert.equal(normalizeEmail(' A.B@Mail.COM '), 'a.b@mail.com')
 })
+
+test('a password set with a code signs in later without one', async () => {
+  const store = memoryStore()
+  const a = browser({ store })
+  await a.call('POST', { action: 'email-code', email: 'ada@example.com' })
+  // Too short: refused before the code is checked, so the code still works.
+  const weak = await a.call('POST', { action: 'email-verify', email: 'ada@example.com', code: a.lastCode(), password: 'short' })
+  assert.equal(weak.status, 400)
+  assert.match(weak.body.error, /at least 8/)
+  const set = await a.call('POST', { action: 'email-verify', email: 'ada@example.com', code: a.lastCode(), password: 'correct horse' })
+  assert.equal(set.status, 200)
+  assert.equal(set.body.user.hasPassword, true)
+  const saved = await store.getJson('studypack:password:ada@example.com')
+  assert.match(saved.hash, /^scrypt\$/)
+  assert.ok(!saved.hash.includes('correct horse'))
+
+  // Another phone: the password alone.
+  const b = browser({ store, ip: '5.6.7.8' })
+  const wrong = await b.call('POST', { action: 'password', email: 'Ada@Example.com', password: 'wrong horse' })
+  assert.equal(wrong.status, 400)
+  assert.match(wrong.body.error, /don’t match/)
+  const ok = await b.call('POST', { action: 'password', email: 'Ada@Example.com', password: 'correct horse' })
+  assert.equal(ok.status, 200)
+  assert.equal(ok.body.user.id, set.body.user.id)
+  assert.equal((await b.call('GET')).body.user.hasPassword, true)
+
+  // No password for an address: the same answer as a wrong one.
+  const none = await b.call('POST', { action: 'password', email: 'bola@example.com', password: 'anything at all' })
+  assert.equal(none.status, 400)
+  assert.equal(none.body.error, wrong.body.error)
+})
+
+test('a signed-in student sets or changes their password; guesses are limited', async () => {
+  const store = memoryStore()
+  const a = browser({ store })
+  assert.equal((await a.call('POST', { action: 'password-set', password: 'long enough' })).status, 401)
+  await a.call('POST', { action: 'email-code', email: 'chi@example.com' })
+  await a.call('POST', { action: 'email-verify', email: 'chi@example.com', code: a.lastCode() })
+  assert.equal((await a.call('GET')).body.user.hasPassword, false)
+  assert.equal((await a.call('POST', { action: 'password-set', password: '1234' })).status, 400)
+  const set = await a.call('POST', { action: 'password-set', password: 'long enough' })
+  assert.equal(set.status, 200)
+  assert.equal(set.body.user.hasPassword, true)
+
+  const b = browser({ store, ip: '9.9.9.9' })
+  for (let i = 0; i < 10; i++) assert.equal((await b.call('POST', { action: 'password', email: 'chi@example.com', password: `guess ${i}xx` })).status, 400)
+  // The 11th try in the hour is refused, even with the right password.
+  const blocked = await b.call('POST', { action: 'password', email: 'chi@example.com', password: 'long enough' })
+  assert.equal(blocked.status, 429)
+})

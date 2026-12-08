@@ -1,12 +1,12 @@
-import { BarChart3, Gauge, Gift, LogIn, LogOut, MessagesSquare } from 'lucide-react'
+import { BarChart3, Gauge, Gift, KeyRound, LogIn, LogOut, MessagesSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { DISCORD_URL, X_URL } from '../config.js'
-import { useEmailSignIn } from '../lib/auth.js'
+import { MIN_PASSWORD, setAccountPassword, useEmailSignIn } from '../lib/auth.js'
 import GoogleButton from './GoogleButton.jsx'
 import { XLogo } from './ShareMenu.jsx'
-import SignIn from './SignIn.jsx'
+import SignIn, { PasswordInput } from './SignIn.jsx'
 import UsageBars from './UsageBars.jsx'
-import { Badge } from './ui.jsx'
+import { Badge, Button } from './ui.jsx'
 
 // The top bar's account control. Signed out: Google's sign-in button (just
 // the "G" on phones, where the bar is tight), or, when email codes are on, a
@@ -69,6 +69,7 @@ function SignInMenu() {
 function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
   const planName = billing?.plans?.find((p) => p.id === billing.plan)?.name
   const { open, setOpen, ref } = usePopover()
+  const emailEnabled = useEmailSignIn()
 
   return (
     <div ref={ref} className="relative">
@@ -138,6 +139,7 @@ function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
               Join our Discord
             </a>
           )}
+          {emailEnabled && user.email && <PasswordItem hasPassword={user.hasPassword} />}
           <a
             role="menuitem"
             href={X_URL}
@@ -199,4 +201,63 @@ function useMediaQuery(query) {
     return () => list.removeEventListener('change', onChange)
   }, [query])
   return matches
+}
+
+// Set or change the password for signing in with this account's email
+// (server/passwords.js), so they don't need a code each time.
+function PasswordItem({ hasPassword }) {
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [state, setState] = useState('') // '' | 'busy' | 'saved' | error message
+  if (!open) {
+    return (
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          setOpen(true)
+          setState('')
+        }}
+        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-stone-100"
+      >
+        <KeyRound className="size-4" strokeWidth={2.25} aria-hidden />
+        {state === 'saved' ? 'Password saved' : hasPassword ? 'Change password' : 'Set a password'}
+      </button>
+    )
+  }
+  async function save(e) {
+    e.preventDefault()
+    if (password.length < MIN_PASSWORD) return setState(`Use at least ${MIN_PASSWORD} characters.`)
+    setState('busy')
+    try {
+      await setAccountPassword(password)
+      setPassword('')
+      setState('saved')
+      setOpen(false)
+    } catch (err) {
+      setState(err.message)
+    }
+  }
+  return (
+    <form onSubmit={save} className="space-y-2 rounded-lg bg-stone-50 px-3 py-3">
+      <label htmlFor="account-password" className="block text-sm font-semibold text-stone-800">
+        {hasPassword ? 'New password' : 'Choose a password'}
+      </label>
+      <PasswordInput id="account-password" value={password} onChange={setPassword} autoComplete="new-password" />
+      <p className="text-xs text-stone-500">At least {MIN_PASSWORD} characters. Then sign in with your email and this password, no code needed.</p>
+      {state && state !== 'busy' && (
+        <p role="alert" className="text-xs text-red-700">
+          {state}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" variant="primary" disabled={state === 'busy'}>
+          {state === 'busy' ? 'Saving…' : 'Save'}
+        </Button>
+        <Button size="sm" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  )
 }

@@ -6,10 +6,15 @@
 //                          -> { user }. `ref` is the link that brought a new
 //                          student (server/referrals.js).
 //   POST   { action: 'email-code', email }  email a sign-in code -> { sent }
-//   POST   { action: 'email-verify', email, code, ref? }  check it -> { user }
-//                          (server/emailSignIn.js)
+//   POST   { action: 'email-verify', email, code, password?, ref? }  check it
+//                          -> { user } (server/emailSignIn.js); with
+//                          `password`, it's set for the address too
+//   POST   { action: 'password', email, password, ref? }  sign in -> { user }
+//                          (server/passwords.js)
+//   POST   { action: 'password-set', password }  signed in: set or change it
 //   GET                    { user, emailSignIn } for the current session;
-//                          `emailSignIn` says whether codes can be sent
+//                          `emailSignIn` says whether codes can be sent, and
+//                          `user.hasPassword` whether their address has one
 //   DELETE                 sign out (clear the cookie)
 //
 // The session is a signed JWT in an HttpOnly cookie, so there's no session
@@ -19,6 +24,7 @@ import { createRemoteJWKSet, jwtVerify, SignJWT } from 'jose'
 import { emailProvider, sendEmail } from './email.js'
 import { accountForEmail, accountForGoogle, CODE_MINUTES, checkEmailCode, normalizeEmail, startEmailSignIn } from './emailSignIn.js'
 import { sendJson } from './http.js'
+import { checkPassword, hasPassword, passwordProblem, setPassword } from './passwords.js'
 import { isAdmin, recordSignup } from './referrals.js'
 import { isDeployed, storeFromEnv } from './usageLimits.js'
 
@@ -89,7 +95,8 @@ export async function handleAuthRequest(
     const user = await getSessionUser(req, env)
     // Sessions from before email sign-in: link their address to their account.
     if (user?.email && store && !user.id.startsWith('em_')) await accountForGoogle(store, user).catch(() => {})
-    return sendJson(res, 200, { user: forClient(user, env), emailSignIn })
+    const withPassword = user && store ? { ...forClient(user, env), hasPassword: await hasPassword(store, normalizeEmail(user.email)).catch(() => false) } : forClient(user, env)
+    return sendJson(res, 200, { user: withPassword, emailSignIn })
   }
 
   if (req.method === 'DELETE') {
@@ -98,6 +105,26 @@ export async function handleAuthRequest(
   }
 
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' })
+
+  if (body?.action === 'password' || body?.action === 'password-set') {
+    if (!key || !store) return sendJson(res, 503, { error: 'Password sign-in isn’t available right now. Please sign in with Google.' })
+    if (body.action === 'password-set') {
+      const user = await getSessionUser(req, env)
+      const email = normalizeEmail(user?.email)
+      if (!user) return sendJson(res, 401, { error: 'Sign in first.' })
+      if (!email) return sendJson(res, 400, { error: 'Your account has no email address to sign in with.' })
+      const problem = passwordProblem(body.password)
+      if (problem) return sendJson(res, 400, { error: problem })
+      await setPassword(store, email, body.password)
+      return sendJson(res, 200, { user: { ...forClient(user, env), hasPassword: true } })
+    }
+    const email = normalizeEmail(body.email)
+    if (!email) return sendJson(res, 400, { error: 'Enter a valid email address.' })
+    const checked = await checkPassword({ req, email, password: String(body.password ?? ''), store, env })
+    if (checked.error) return sendJson(res, checked.status, { error: checked.error })
+    const user = { id: await accountForEmail(store, email), email, name: '', picture: '' }
+    return startSession(res, user, body.ref, { key, env, onSignIn, extra: { hasPassword: true } })
+  }
 
   if (body?.action === 'email-code' || body?.action === 'email-verify') {
     if (!emailSignIn) {
@@ -120,10 +147,16 @@ export async function handleAuthRequest(
       return sendJson(res, 200, { sent: true })
     }
 
+    // A password to set with the code: checked first, so a bad one doesn't use the code up.
+    const newPassword = typeof body.password === 'string' && body.password ? body.password : ''
+    const problem = newPassword && passwordProblem(newPassword)
+    if (problem) return sendJson(res, 400, { error: problem })
     const checked = await checkEmailCode({ challenge: readCookie(req, CHALLENGE_COOKIE), email, code: body.code, store, key })
     if (checked.error) return sendJson(res, checked.status, { error: checked.error })
+    if (newPassword) await setPassword(store, email, newPassword)
     const user = { id: await accountForEmail(store, email), email, name: '', picture: '' }
-    return startSession(res, user, body.ref, { key, env, onSignIn, clearChallenge: true })
+    const extra = { hasPassword: newPassword ? true : await hasPassword(store, email).catch(() => false) }
+    return startSession(res, user, body.ref, { key, env, onSignIn, clearChallenge: true, extra })
   }
 
   const clientId = googleClientId(env)
@@ -144,10 +177,11 @@ export async function handleAuthRequest(
 
   // Same address as an email account: the same account.
   if (store) user = { ...user, id: await accountForGoogle(store, user).catch(() => user.id) }
-  return startSession(res, user, body?.ref, { key, env, onSignIn })
+  const extra = store ? { hasPassword: await hasPassword(store, normalizeEmail(user.email)).catch(() => false) } : {}
+  return startSession(res, user, body?.ref, { key, env, onSignIn, extra })
 }
 
-async function startSession(res, user, ref, { key, env, onSignIn, clearChallenge = false }) {
+async function startSession(res, user, ref, { key, env, onSignIn, clearChallenge = false, extra = {} }) {
   const token = await new SignJWT({ email: user.email, name: user.name, picture: user.picture })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(user.id)
@@ -158,7 +192,7 @@ async function startSession(res, user, ref, { key, env, onSignIn, clearChallenge
   res.setHeader('Set-Cookie', clearChallenge ? [session, cookie('', 0, env, CHALLENGE_COOKIE, '/api/auth')] : session)
   // Tracking never gets in the way of signing in.
   await Promise.resolve(onSignIn(user, ref)).catch((err) => console.error('[auth] Could not record sign-up:', err.message))
-  sendJson(res, 200, { user: forClient(user, env) })
+  sendJson(res, 200, { user: { ...forClient(user, env), ...extra } })
 }
 
 // SameSite=Lax: the cookie isn't sent on cross-site POSTs, which covers CSRF

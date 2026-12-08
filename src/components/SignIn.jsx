@@ -1,6 +1,6 @@
-import { ArrowLeft, Mail } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, Mail } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { requestEmailCode, useEmailSignIn, verifyEmailCode } from '../lib/auth.js'
+import { MIN_PASSWORD, requestEmailCode, signInWithPassword, useEmailSignIn, verifyEmailCode } from '../lib/auth.js'
 import GoogleButton from './GoogleButton.jsx'
 import { Button } from './ui.jsx'
 
@@ -29,8 +29,10 @@ function writeSent(email) {
 }
 
 // The ways to sign in: Google's button, and (when the server can send email)
-// a 6-digit code sent to any address. A code rather than a link, so the
-// student stays on this page with their notes instead of a new tab.
+// an email address with its password, or a 6-digit code sent to it. A code
+// rather than a link, so the student stays on this page with their notes
+// instead of a new tab. With the code they can set a password for next time
+// (that's also how a forgotten password is replaced).
 // `text` is the Google button's wording ('signin_with', 'continue_with', ...).
 export default function SignIn({ text = 'signin_with', className = '' }) {
   const emailEnabled = useEmailSignIn()
@@ -48,6 +50,10 @@ function EmailSignIn({ step, setStep }) {
   const [sentBefore] = useState(readSent)
   const [email, setEmail] = useState(sentBefore?.email ?? '')
   const [code, setCode] = useState('')
+  const [password, setPassword] = useState('')
+  // On the code step: a password to set along with the code.
+  const [wantPassword, setWantPassword] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [wait, setWait] = useState(() => (sentBefore ? Math.max(0, RESEND_SECONDS - Math.round((Date.now() - sentBefore.at) / 1000)) : 0))
@@ -86,11 +92,26 @@ function EmailSignIn({ step, setStep }) {
     }
   }
 
-  async function verify(value = code) {
+  async function passwordSignIn() {
     setBusy(true)
     setError('')
     try {
-      await verifyEmailCode(email.trim(), value)
+      await signInWithPassword(email.trim(), password)
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+
+  async function verify(value = code) {
+    if (wantPassword && newPassword.length < MIN_PASSWORD) {
+      setError(`Use at least ${MIN_PASSWORD} characters for your password, or untick it.`)
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await verifyEmailCode(email.trim(), value, wantPassword ? newPassword : '')
       writeSent(null)
     } catch (err) {
       setError(err.message)
@@ -121,7 +142,14 @@ function EmailSignIn({ step, setStep }) {
 
   if (step === 'email') {
     return (
-      <form onSubmit={send} className="flex flex-col gap-2">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (password) passwordSignIn()
+          else send()
+        }}
+        className="flex flex-col gap-2"
+      >
         <label htmlFor="signin-email" className="text-sm font-semibold text-stone-800">
           Your email
         </label>
@@ -137,10 +165,15 @@ function EmailSignIn({ step, setStep }) {
           placeholder="you@example.com"
           className="w-full rounded-xl bg-white px-3.5 py-2.5 text-stone-900 ring-1 ring-stone-300 outline-none placeholder:text-stone-400 focus:ring-2 focus:ring-brand-500"
         />
+        <label htmlFor="signin-password" className="mt-1 text-sm font-semibold text-stone-800">
+          Password <span className="font-normal text-stone-500">(if you’ve set one)</span>
+        </label>
+        <PasswordInput id="signin-password" value={password} onChange={setPassword} autoComplete="current-password" />
         {errorText}
         <Button type="submit" variant="primary" className="w-full" disabled={busy || !email.trim()}>
-          {busy ? 'Sending…' : 'Send me a code'}
+          {busy ? (password ? 'Signing in…' : 'Sending…') : password ? 'Sign in' : 'Send me a code'}
         </Button>
+        <p className="text-xs text-stone-500">No password yet, or forgot it? Leave it empty. We’ll email you a code, and you can set a password then.</p>
         <button type="button" onClick={() => setStep('start')} className="inline-flex items-center gap-1 self-start text-sm font-medium text-stone-500 hover:text-stone-800">
           <ArrowLeft className="size-3.5" aria-hidden />
           Other ways to sign in
@@ -161,9 +194,22 @@ function EmailSignIn({ step, setStep }) {
         We sent a 6-digit code to <span className="font-semibold text-stone-900">{email.trim()}</span>. It can take a minute, and check spam if
         it isn’t there.
       </p>
-      <label htmlFor="signin-code" className="sr-only">
-        Code from the email
-      </label>
+      {!wantPassword && (
+        <label htmlFor="signin-code" className="sr-only">
+          Code from the email
+        </label>
+      )}
+      {wantPassword && (
+        <>
+          <label htmlFor="signin-new-password" className="text-sm font-semibold text-stone-800">
+            New password <span className="font-normal text-stone-500">(at least {MIN_PASSWORD} characters)</span>
+          </label>
+          <PasswordInput id="signin-new-password" value={newPassword} onChange={setNewPassword} autoComplete="new-password" />
+          <label htmlFor="signin-code" className="text-sm font-semibold text-stone-800">
+            Code from the email
+          </label>
+        </>
+      )}
       <input
         id="signin-code"
         ref={codeInput}
@@ -174,15 +220,28 @@ function EmailSignIn({ step, setStep }) {
         onChange={(e) => {
           const digits = e.target.value.replace(/\D/g, '').slice(0, 6)
           setCode(digits)
-          // A full code (typed, pasted or autofilled) signs straight in.
-          if (digits.length === 6 && !busy) verify(digits)
+          // A full code (typed, pasted or autofilled) signs straight in,
+          // unless they're also choosing a password.
+          if (digits.length === 6 && !busy && !wantPassword) verify(digits)
         }}
         placeholder="123456"
         className="w-full rounded-xl bg-white px-3.5 py-2.5 text-center text-2xl font-bold tracking-[0.4em] text-stone-900 tabular-nums ring-1 ring-stone-300 outline-none placeholder:text-stone-300 focus:ring-2 focus:ring-brand-500"
       />
+      <label className="flex items-center gap-2 text-sm text-stone-700">
+        <input
+          type="checkbox"
+          checked={wantPassword}
+          onChange={(e) => {
+            setWantPassword(e.target.checked)
+            setError('')
+          }}
+          className="size-4 accent-brand-600"
+        />
+        Set a password, so next time you won’t need a code
+      </label>
       {errorText}
       <Button type="submit" variant="primary" className="w-full" disabled={busy || code.length !== 6}>
-        {busy ? 'Signing in…' : 'Sign in'}
+        {busy ? 'Signing in…' : wantPassword ? 'Save password and sign in' : 'Sign in'}
       </Button>
       <div className="flex flex-wrap justify-between gap-2 text-sm font-medium">
         <button type="button" onClick={() => setStep('email')} className="text-stone-500 hover:text-stone-800">
@@ -193,5 +252,30 @@ function EmailSignIn({ step, setStep }) {
         </button>
       </div>
     </form>
+  )
+}
+
+// A password box with Show/Hide, since phones make typos easy.
+export function PasswordInput({ id, value, onChange, autoComplete }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="relative">
+      <input
+        id={id}
+        type={shown ? 'text' : 'password'}
+        autoComplete={autoComplete}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-xl bg-white py-2.5 pr-11 pl-3.5 text-stone-900 ring-1 ring-stone-300 outline-none focus:ring-2 focus:ring-brand-500"
+      />
+      <button
+        type="button"
+        onClick={() => setShown((s) => !s)}
+        aria-label={shown ? 'Hide password' : 'Show password'}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-stone-500 hover:text-stone-800"
+      >
+        {shown ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+      </button>
+    </div>
   )
 }

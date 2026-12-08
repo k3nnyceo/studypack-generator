@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-password',
+    title: 'Sign in with a password',
+    body: 'Tired of waiting for a code? Set a password from your account menu, or tick “Set a password” the next time you sign in with a code. Then your email and password are all you need.',
+  },
+  {
     id: '2026-12-follow-x',
     title: 'StudyPack is on X',
     body: 'Follow @studypackhq for study tips, new features first, and free packs for your courses before exams.',

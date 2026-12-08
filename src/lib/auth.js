@@ -36,11 +36,26 @@ export async function requestEmailCode(email) {
   await authFetch('POST', { action: 'email-code', email })
 }
 
-// Checks the code and signs in; throws with a message to show.
-export async function verifyEmailCode(email, code) {
-  const data = await authFetch('POST', { action: 'email-verify', email, code, ref: storedReferral() })
+// Checks the code and signs in, setting `password` for next time if given;
+// throws with a message to show.
+export async function verifyEmailCode(email, code, password = '') {
+  const data = await authFetch('POST', { action: 'email-verify', email, code, password: password || undefined, ref: storedReferral() })
   onEmailUser(data.user)
 }
+
+// Signs in with an email and password; throws with a message to show.
+export async function signInWithPassword(email, password) {
+  const data = await authFetch('POST', { action: 'password', email, password, ref: storedReferral() })
+  onEmailUser(data.user)
+}
+
+// Signed in: sets or changes the password for the account's email.
+export async function setAccountPassword(password) {
+  const data = await authFetch('POST', { action: 'password-set', password })
+  onEmailUser(data.user)
+}
+
+export const MIN_PASSWORD = 8 // server/passwords.js
 
 // Loads Google Identity Services once and resolves to `google.accounts.id`.
 export function loadGoogle() {
