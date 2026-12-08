@@ -1,6 +1,7 @@
 import { Star, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { DISCORD_URL } from '../config.js'
+import { DISCORD_URL, X_URL } from '../config.js'
+import { XLogo } from './ShareMenu.jsx'
 import { fetchMyReview, recentlyDismissed, rememberDismissed, submitReview } from '../lib/reviews.js'
 import { Button } from './ui.jsx'
 
@@ -46,6 +47,15 @@ export default function RateCard() {
             Join the StudyPack Discord
           </a>
         )}
+        <a
+          href={X_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 ml-2 inline-flex h-10 items-center gap-2 rounded-xl bg-stone-900 px-4 text-sm font-semibold text-white transition hover:bg-stone-700"
+        >
+          <XLogo className="size-3.5" />
+          Follow us on X
+        </a>
       </section>
     )
   }

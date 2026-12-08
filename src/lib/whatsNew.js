@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-follow-x',
+    title: 'StudyPack is on X',
+    body: 'Follow @studypackhq for study tips, new features first, and free packs for your courses before exams.',
+    cta: { label: 'Follow on X', url: 'https://x.com/studypackhq' },
+  },
+  {
     id: '2026-12-class-winner',
     title: 'Post your class winner on Status',
     body: 'In a class, tap “Share the winner picture” for a picture of last week’s top three, ready for WhatsApp Status. Came top yourself? Show it off.',

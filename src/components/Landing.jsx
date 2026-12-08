@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { PackCard } from './Library.jsx'
 import { InstallCard } from './InstallApp.jsx'
 import UploadDropzone from './UploadDropzone.jsx'
-import { AI_GENERATION_ENABLED, DISCORD_URL, SIGN_IN_ENABLED } from '../config.js'
+import { AI_GENERATION_ENABLED, DISCORD_URL, SIGN_IN_ENABLED, X_URL } from '../config.js'
 import { useEmailSignIn } from '../lib/auth.js'
 import { Badge, Button } from './ui.jsx'
 
@@ -250,7 +250,7 @@ export default function Landing({
 
       <footer className="border-t border-stone-200 pt-8 text-center text-sm text-stone-500">
         <p>StudyPack · Built for students who’d rather understand than cram.</p>
-        <p className="mt-2 flex justify-center gap-4">
+        <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-2">
           <a href="/privacy.html" className="font-medium text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline">
             Privacy
           </a>
@@ -265,6 +265,9 @@ export default function Landing({
               Discord
             </a>
           )}
+          <a href={X_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline">
+            X
+          </a>
         </p>
       </footer>
     </div>
