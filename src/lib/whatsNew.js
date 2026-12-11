@@ -7,9 +7,9 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
-    id: '2026-12-ask-paper',
+    id: '2026-12-ask-paper-email',
     title: 'Can’t find your past paper? Ask for it',
-    body: 'Search your course code in the past-paper bank. If nobody has shared it yet, tap “Ask for this paper”. Students who’ve written it see that it’s wanted, and you’ll find it there when it lands.',
+    body: 'Search your course code in the past-paper bank. If nobody has shared it yet, tap “Ask for this paper”. Signed in? We’ll email you the moment a student shares it.',
     cta: { label: 'Search the bank', view: 'solve' },
   },
   {

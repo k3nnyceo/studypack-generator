@@ -124,6 +124,20 @@ export function askedBefore(course) {
     return false
   }
 }
+export function askedCourses() {
+  try {
+    return JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]')
+  } catch {
+    return []
+  }
+}
+export function forgetAsked(course) {
+  try {
+    localStorage.setItem(ASKED_KEY, JSON.stringify(askedCourses().filter((c) => c !== cleanCourse(course))))
+  } catch {
+    // Storage blocked.
+  }
+}
 export function rememberAsked(course) {
   try {
     const list = JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]').filter((c) => c !== cleanCourse(course))

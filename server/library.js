@@ -144,7 +144,7 @@ export async function handleLibraryRequest(req, res, body, { store = getDefaultS
   const params = new URL(req.url, 'http://localhost').searchParams
   if (params.get('cron') === 'daily' || params.get('cron') === 'reminders') return handleDailyRun(req, res, store, env, send, classStore ?? getClassStore())
   if (params.get('weekly') === 'stop') return handleUnsubscribe(req, res, params, store, env)
-  if (params.has('bank')) return handleBank(req, res, params, body, { store: bankStore ?? getBankStore(), getUser, env })
+  if (params.has('bank')) return handleBank(req, res, params, body, { store: bankStore ?? getBankStore(), getUser, env, sendEmail: send?.email })
   const user = await getUser(req)
   // A class link opened before signing in shows what the class is.
   if (!user && req.method === 'GET' && CLASS_ID.test(params.get('class') ?? '') && !params.has('pack')) return classPreview(res, params, { store: classStore ?? getClassStore() })

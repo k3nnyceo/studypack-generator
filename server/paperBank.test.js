@@ -158,3 +158,36 @@ test('a student can only ask for so many papers a day', async () => {
   assert.equal(over.status, 429)
   assert.equal((await call(store, 'GET', '&course=ABC%20999', { user: null })).data.asked, 0)
 })
+
+test('students who asked while signed in get one email when the paper is shared', async () => {
+  const store = memoryStore()
+  const sent = []
+  const req = (method, query, user, body) => {
+    let status
+    let data
+    const res = { writeHead: (s) => (status = s), setHeader() {}, end: (t) => (data = JSON.parse(t)) }
+    return handleLibraryRequest({ method, url: `/api/library?bank=1${query}`, headers: {} }, res, body, {
+      bankStore: store,
+      getUser: async () => user,
+      env,
+      send: { email: async (m) => sent.push(m) },
+    }).then(() => ({ status, data }))
+  }
+  const ada = { id: 'ada', email: 'ada@example.com', name: 'Ada Obi' }
+  const asked = await req('POST', '&ask=1', ada, { course: 'EEE 207' })
+  assert.equal(asked.data.emailed, true)
+  await req('POST', '&ask=1', null, { course: 'EEE 207' })
+  // The sharer asked too, but isn't emailed about their own paper.
+  await req('POST', '&ask=1', { id: 'u1', email: 'a@example.com' }, { course: 'EEE 207' })
+
+  await req('POST', '', { id: 'u1', email: 'a@example.com' }, { paper: paper() })
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].to, 'ada@example.com')
+  assert.equal(sent[0].subject, 'EEE 207 past questions are in the bank')
+  assert.match(sent[0].text, /Hi Ada,/)
+  assert.match(sent[0].text, /\?paper=[a-z0-9]+&ref=paper-asked/)
+
+  // Only once: another paper for the course sends nothing more.
+  await req('POST', '', { id: 'u2', email: 'b@example.com' }, { paper: paper({ year: '2021/2022', questions: [{ question: 'Define drift.', answer: 'Slow change.' }] }) })
+  assert.equal(sent.length, 1)
+})

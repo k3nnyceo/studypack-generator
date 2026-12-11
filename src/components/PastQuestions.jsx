@@ -281,7 +281,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
         </section>
       )}
 
-      <BankSearch online={online} onOpen={openBank} />
+      <BankSearch online={online} signedIn={signedIn} onOpen={openBank} />
     </div>
   )
 }

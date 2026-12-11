@@ -10,7 +10,8 @@
 //   GET  ?bank=1&id=<id>             { paper } one paper, with its questions
 //   POST ?bank=1 { paper }           share a solved paper (signed in) -> { id, existing }
 //   POST ?bank=1&report=<id> { reason }    report a problem (signed in)
-//   POST ?bank=1&ask=1 { course, university }  ask for a paper the bank hasn't got -> { asked }
+//   POST ?bank=1&ask=1 { course, university }  ask for a paper the bank hasn't got -> { asked, emailed }
+//                                    (signed in with an email: we email them when one is shared)
 //   GET  ?bank=1&admin=1             reported and hidden papers, and the most-asked
 //                                    courses (admins)
 //   POST ?bank=1&hide=<id> / &show=<id>    hide or bring back a paper (admins)
@@ -26,8 +27,11 @@
 // fingerprint so the same paper isn't listed twice, and a daily share count
 // per account. Asking for a paper needs no account: each student (account,
 // or a hashed IP address when signed out) counts once per course, in one hash
-// of courses (studypack:bank:asks).
+// of courses (studypack:bank:asks). Signed-in students who asked are kept per
+// course (studypack:bank:watch:<course>) and emailed once when the first new
+// paper for it is shared; then the list is cleared.
 import { createHash, randomBytes } from 'node:crypto'
+import { emailProvider, sendEmail as defaultSendEmail } from './email.js'
 import { sendJson } from './http.js'
 import { isAdmin } from './referrals.js'
 import { isDeployed, memoryStore, redisFromEnv, upstashStore } from './usageLimits.js'
@@ -43,6 +47,8 @@ const sharesKey = (user, day) => `studypack:bank:shares:${user}:${day}`
 const ASKS = 'studypack:bank:asks'
 const askedKey = (who, course) => `studypack:bank:asked:${who}:${course}`
 const askDayKey = (who, day) => `studypack:bank:askday:${who}:${day}`
+const watchKey = (course) => `studypack:bank:watch:${course}`
+const MAX_EMAILS = 200
 
 export const MAX_QUESTIONS = 40
 export const SHARES_PER_DAY = 10
@@ -176,7 +182,7 @@ export async function sharePaper(store, user, input, now = Date.now()) {
   await store.setJson(paperKey(id), full)
   await store.setJson(printKey(print), id)
   await store.hset(INDEX, id, summaryOf(full))
-  return { status: 200, id, existing: false }
+  return { status: 200, id, existing: false, paper: full }
 }
 
 export async function reportPaper(store, user, id, reason) {
@@ -196,11 +202,12 @@ export async function reportPaper(store, user, id, reason) {
 
 // A student asks for a course's papers. `who` is their account id, or a
 // hashed IP address when signed out; each counts once per course.
-export async function askForPaper(store, who, input, now = Date.now()) {
+export async function askForPaper(store, who, input, now = Date.now(), watcher = null) {
   const course = cleanCourse(clean(input?.course, 80))
   if (course.length < 3) return { status: 400, error: 'Add the course code, e.g. EEE 207.' }
   const university = clean(input?.university, 80).replace(/\s+/g, ' ')
   const current = await store.hget(ASKS, course)
+  if (watcher?.email) await store.hset(watchKey(course), who, { email: watcher.email, name: watcher.name ?? '', at: now })
   if (!(await store.claim(askedKey(who, course), ASK_MEMORY))) return { status: 200, asked: current?.count ?? 1, already: true }
   const day = new Date(now).toISOString().slice(0, 10)
   if ((await store.add(askDayKey(who, day), 1, DAY)) > ASKS_PER_DAY) {
@@ -212,6 +219,47 @@ export async function askForPaper(store, who, input, now = Date.now()) {
   const next = { course, count: (current?.count ?? 0) + 1, unis, first: current?.first ?? now, last: now }
   await store.hset(ASKS, course, next)
   return { status: 200, asked: next.count }
+}
+
+// The email to a student who asked for a course, once a paper for it is shared.
+export function arrivalEmail({ name, course, university, url }) {
+  const first = (name ?? '').trim().split(/\s+/)[0]
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const where = university ? ` from ${university}` : ''
+  const subject = `${course} past questions are in the bank`
+  const text = [
+    `Hi${first ? ` ${first}` : ''},`,
+    '',
+    `You asked for ${course} on StudyPack. A student just shared a solved ${course} paper${where}, step by step.`,
+    '',
+    `Open it: ${url}`,
+    '',
+    'You’re getting this one email because you tapped “Ask for this paper”. We won’t email you about this course again.',
+  ].join('\n')
+  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f4;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#1c1917">
+<div style="max-width:520px;margin:0 auto;padding:24px 16px">
+  <p style="margin:0 0 16px;font-weight:800;font-size:18px;color:#7440df">StudyPack</p>
+  <div style="background:#fff;border-radius:16px;padding:24px;border:1px solid #e7e5e4">
+    <p style="margin:0 0 12px;font-size:16px">Hi${first ? ` ${esc(first)}` : ''},</p>
+    <p style="margin:0 0 8px;font-size:16px">You asked for <strong>${esc(course)}</strong>. A student just shared a solved ${esc(course)} paper${esc(where)}, worked step by step.</p>
+    <p style="margin:20px 0 0"><a href="${esc(url)}" style="display:inline-block;background:#7440df;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px">Open the paper</a></p>
+  </div>
+  <p style="margin:16px 4px 0;font-size:12px;color:#78716c">You’re getting this one email because you tapped “Ask for this paper”. We won’t email you about ${esc(course)} again.</p>
+</div></body></html>`
+  return { subject, text, html }
+}
+
+// Emails everyone waiting for this paper's course (not the sharer), then
+// forgets them. Returns how many were emailed.
+export async function notifyWaiting(store, paper, { send, siteUrl }) {
+  const waiting = Object.entries(await store.hgetall(watchKey(paper.course))).filter(([who, w]) => who !== paper.by && w?.email)
+  await store.del(watchKey(paper.course))
+  const url = `${siteUrl}/?paper=${paper.id}&ref=paper-asked`
+  const results = await Promise.allSettled(
+    waiting.slice(0, MAX_EMAILS).map(([, w]) => send({ to: w.email, ...arrivalEmail({ name: w.name, course: paper.course, university: paper.university, url }) })),
+  )
+  for (const r of results) if (r.status === 'rejected') console.error('[bank] Arrival email failed:', r.reason?.message)
+  return results.filter((r) => r.status === 'fulfilled').length
 }
 
 // Admins: the most-asked courses, with how many papers each has now.
@@ -263,7 +311,8 @@ export async function setHidden(store, id, hidden) {
   return { status: 200, ok: true }
 }
 
-export async function handleBank(req, res, params, body, { store, getUser, env = process.env }) {
+export async function handleBank(req, res, params, body, { store, getUser, env = process.env, sendEmail }) {
+  const send = sendEmail ?? ((message) => defaultSendEmail(message, { env }))
   if (!store) return sendJson(res, 503, { error: 'The past-paper bank isn’t available right now.' })
   try {
     if (req.method === 'GET' && params.has('admin')) {
@@ -284,8 +333,9 @@ export async function handleBank(req, res, params, body, { store, getUser, env =
     const user = await getUser(req)
     if (params.has('ask')) {
       const who = user?.id ?? `ip${createHash('sha256').update(`${env.IP_HASH_SALT ?? ''}:${clientIp(req)}`).digest('hex').slice(0, 24)}`
-      const { status, ...rest } = await askForPaper(store, who, body)
-      return sendJson(res, status, rest)
+      const watcher = user?.email && emailProvider(env) ? user : null
+      const { status, ...rest } = await askForPaper(store, who, body, Date.now(), watcher)
+      return sendJson(res, status, status === 200 ? { ...rest, emailed: Boolean(watcher) } : rest)
     }
     if (!user) return sendJson(res, 401, { error: 'Sign in to share or report a paper.' })
     const target = params.get('report') ?? params.get('hide') ?? params.get('show')
@@ -295,7 +345,14 @@ export async function handleBank(req, res, params, body, { store, getUser, env =
     else if (params.has('hide') || params.has('show')) {
       if (!isAdmin(user, env)) return sendJson(res, 403, { error: 'Only StudyPack’s admins can do this.' })
       result = await setHidden(store, target, params.has('hide'))
-    } else result = await sharePaper(store, user, body?.paper)
+    } else {
+      result = await sharePaper(store, user, body?.paper)
+      if (result.paper) {
+        const siteUrl = (env.SITE_URL || 'https://studypack-generator.vercel.app').replace(/\/$/, '')
+        await notifyWaiting(store, result.paper, { send, siteUrl }).catch((err) => console.error('[bank] Notify failed:', err.message))
+        delete result.paper
+      }
+    }
     const { status, ...rest } = result
     return sendJson(res, status, rest)
   } catch (err) {

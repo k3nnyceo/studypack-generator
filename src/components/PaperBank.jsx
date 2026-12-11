@@ -1,6 +1,6 @@
 import { BellRing, Building2, Check, Flag, Library, Loader2, Search, Share2, Users } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
-import { askedBefore, askForPaper, browseBank, cleanCourse, cleanYear, findPapers, paperUrl, rememberAsked, rememberUniversity, REPORT_REASONS, reportPaper, savedUniversity, sharePaper, UNIVERSITIES } from '../lib/paperBank.js'
+import { askedBefore, askedCourses, askForPaper, browseBank, cleanCourse, cleanYear, findPapers, forgetAsked, paperUrl, rememberAsked, rememberUniversity, REPORT_REASONS, reportPaper, savedUniversity, sharePaper, UNIVERSITIES } from '../lib/paperBank.js'
 import ShareMenu from './ShareMenu.jsx'
 import SignIn from './SignIn.jsx'
 import { Badge, Button } from './ui.jsx'
@@ -9,7 +9,7 @@ const sharedDate = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'n
 
 // The past-paper bank on the Past questions screen: find solved papers for a
 // course (src/lib/paperBank.js). Anyone can browse; opening one calls onOpen(id).
-export function BankSearch({ online, onOpen }) {
+export function BankSearch({ online, signedIn, onOpen }) {
   const [overview, setOverview] = useState(null) // { papers, courses, universities }
   const [query, setQuery] = useState('')
   const [university, setUniversity] = useState('')
@@ -45,6 +45,12 @@ export function BankSearch({ online, onOpen }) {
   }
 
   const papers = found ? found.papers : (overview?.papers ?? []).slice(0, 8)
+  // Courses this student asked for that now have papers.
+  const [askedList, setAskedList] = useState(askedCourses)
+  const arrived = useMemo(() => {
+    const have = new Set((overview?.courses ?? []).map((c) => c.course))
+    return askedList.filter((c) => have.has(c))
+  }, [overview, askedList])
   const universities = overview?.universities ?? []
 
   return (
@@ -104,6 +110,27 @@ export function BankSearch({ online, onOpen }) {
         </p>
       )}
 
+      {!found && arrived.length > 0 && (
+        <div className="space-y-2 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-200" role="status">
+          <p className="font-semibold">A paper you asked for is here</p>
+          <div className="flex flex-wrap gap-2">
+            {arrived.map((course) => (
+              <Button
+                key={course}
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  forgetAsked(course)
+                  setAskedList(askedCourses())
+                  search(course)
+                }}
+              >
+                See {course}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       {!found && overview?.courses?.length > 0 && (
         <div className="flex flex-wrap gap-2" aria-label="Courses in the bank">
           {overview.courses.slice(0, 12).map(({ course, count }) => (
@@ -131,7 +158,7 @@ export function BankSearch({ online, onOpen }) {
           </Button>
         </div>
       )}
-      {found && !found.papers.length && <AskForPaper key={found.course} course={found.course} university={university} asked={found.asked} online={online} />}
+      {found && !found.papers.length && <AskForPaper key={found.course} course={found.course} university={university} asked={found.asked} online={online} signedIn={signedIn} />}
       {!found && overview?.wanted?.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">Students are asking for</p>
@@ -185,9 +212,10 @@ export function BankSearch({ online, onOpen }) {
 
 // No papers for a course yet: ask for it (no account needed), or be the
 // first to share one.
-function AskForPaper({ course, university, asked, online }) {
+function AskForPaper({ course, university, asked, online, signedIn }) {
   const [count, setCount] = useState(asked)
   const [done, setDone] = useState(() => askedBefore(course))
+  const [emailed, setEmailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const others = done ? count - 1 : count
@@ -196,8 +224,9 @@ function AskForPaper({ course, university, asked, online }) {
     setBusy(true)
     setError('')
     try {
-      const { asked: total } = await askForPaper(course, university)
+      const { asked: total, emailed: willEmail } = await askForPaper(course, university)
       rememberAsked(course)
+      setEmailed(Boolean(willEmail))
       setCount(Math.max(total, 1))
       setDone(true)
     } catch (err) {
@@ -214,8 +243,8 @@ function AskForPaper({ course, university, asked, online }) {
           <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
           <span>
             You’ve asked for {course}
-            {others > 0 ? `, and so have ${others} other student${others === 1 ? '' : 's'}` : ''}. We’ll show it to students who can share it. Check back here before
-            your exam.
+            {others > 0 ? `, and so have ${others} other student${others === 1 ? '' : 's'}` : ''}.{' '}
+            {emailed ? 'We’ll email you the moment someone shares it.' : 'We’ll show it to students who can share it. Check back here before your exam.'}
           </span>
         </p>
       ) : (
@@ -244,6 +273,7 @@ function AskForPaper({ course, university, asked, online }) {
           {error}
         </p>
       )}
+      {!done && !signedIn && <p className="text-brand-800">Sign in first and we’ll email you when it’s shared.</p>}
       <p className="text-brand-800">
         Written it already? Solve a {course} paper above, then tap <strong>Share to the bank</strong>.
       </p>
