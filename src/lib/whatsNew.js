@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-paper-page',
+    title: 'Papers are easier to work through',
+    body: 'Open a paper and tap Start practising: it takes you to the next question you haven’t checked, and a bar shows how far you’ve got. Save, Share and Report sit just under it.',
+  },
+  {
     id: '2026-12-new-home',
     title: 'A new home screen',
     body: 'Signed in, home now opens on your packs and practice papers for your level, side by side. Swipe a row to see more, and tap the level to switch it.',

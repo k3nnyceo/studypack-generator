@@ -1,9 +1,9 @@
-import { BellRing, Building2, Check, Flag, Library, Loader2, NotebookPen, Search, Share2, Users } from 'lucide-react'
+import { BellRing, Bookmark, BookmarkCheck, Check, Flag, Library, Loader2, NotebookPen, Search, Share2, Users } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { askedBefore, askedCourses, askForPaper, browseBank, cleanCourse, cleanYear, findPapers, forgetAsked, paperUrl, rememberAsked, rememberUniversity, REPORT_REASONS, reportPaper, savedUniversity, sharePaper, UNIVERSITIES } from '../lib/paperBank.js'
 import ShareMenu from './ShareMenu.jsx'
 import SignIn from './SignIn.jsx'
-import { Badge, Button } from './ui.jsx'
+import { Button } from './ui.jsx'
 
 const sharedDate = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' })
 
@@ -415,59 +415,40 @@ export function ShareToBank({ paper, signedIn, authReady, online, onShared }) {
   )
 }
 
-// Where a paper from the bank came from, with Save, Share and Report.
+// Save, Share and Report for a paper from the bank: small round buttons, with
+// the share options or report reasons opening underneath.
 export function BankPaperBar({ paper, saved, signedIn, onSave }) {
-  const [reporting, setReporting] = useState(false)
+  const [open, setOpen] = useState(null) // 'share' | 'report'
+  const reporting = open === 'report'
   const [reported, setReported] = useState(false)
   const [error, setError] = useState('')
   const url = useMemo(() => paperUrl(paper.id, 'paper-share'), [paper.id])
+  const toggle = (what) => setOpen((o) => (o === what ? null : what))
 
   async function report(reason) {
     setError('')
     try {
       await reportPaper(paper.id, reason)
       setReported(true)
-      setReporting(false)
+      setOpen(null)
     } catch (err) {
       setError(err.message)
     }
   }
 
   return (
-    <div className="space-y-3">
-      {paper.practice ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
-          <Badge tone="brand">
-            <NotebookPen className="mr-1 inline size-3.5" aria-hidden />
-            Practice paper
-          </Badge>
-          <span>Written by StudyPack from course material. Not a real exam paper.</span>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
-          <Badge tone="brand">
-            <Building2 className="mr-1 inline size-3.5" aria-hidden />
-            {paper.university}
-          </Badge>
-          {paper.year && <Badge>{paper.year} session</Badge>}
-          <span>Shared by a student · solved by Neo</span>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant={saved ? 'soft' : 'primary'} onClick={onSave} disabled={saved}>
-          {saved ? 'Saved to your papers' : 'Save to my papers'}
-        </Button>
-        <ShareMenu size="sm" url={url} text={`${paper.course} ${paper.practice ? 'practice questions, with worked answers' : 'past questions, solved step by step'} on StudyPack`} />
-        {reported ? (
-          <span className="text-sm text-stone-500">Thanks, we’ll check it.</span>
-        ) : (
-          <Button size="sm" variant="ghost" icon={Flag} onClick={() => setReporting((r) => !r)} aria-expanded={reporting}>
-            Report a problem
-          </Button>
-        )}
+    <div className="space-y-3 border-t border-stone-100 pt-4">
+      <div className="grid grid-cols-3 gap-2">
+        <RoundAction icon={saved ? BookmarkCheck : Bookmark} label={saved ? 'Saved' : 'Save'} onClick={onSave} disabled={saved} active={saved} />
+        <RoundAction icon={Share2} label="Share" onClick={() => toggle('share')} expanded={open === 'share'} />
+        <RoundAction icon={reported ? Check : Flag} label={reported ? 'Reported' : 'Report'} onClick={() => toggle('report')} expanded={reporting} disabled={reported} />
       </div>
+      {open === 'share' && (
+        <ShareMenu size="sm" className="justify-center" url={url} text={`${paper.course} ${paper.practice ? 'practice questions, with worked answers' : 'past questions, solved step by step'} on StudyPack`} />
+      )}
+      {reported && <p className="text-center text-sm text-stone-500">Thanks, we’ll check it.</p>}
       {reporting && (
-        <div className="card space-y-2 p-4" role="group" aria-label="What’s wrong with this paper?">
+        <div className="space-y-2 rounded-2xl bg-stone-50 p-4 ring-1 ring-stone-200" role="group" aria-label="What’s wrong with this paper?">
           {!signedIn ? (
             <p className="text-sm text-stone-600">Sign in to report a problem.</p>
           ) : (
@@ -490,5 +471,26 @@ export function BankPaperBar({ paper, saved, signedIn, onSave }) {
         </div>
       )}
     </div>
+  )
+}
+
+function RoundAction({ icon: Icon, label, onClick, disabled, active, expanded }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-expanded={expanded}
+      className="group flex flex-col items-center gap-1.5 rounded-2xl py-1 text-xs font-semibold text-stone-600 transition disabled:cursor-default"
+    >
+      <span
+        className={`flex size-11 items-center justify-center rounded-full ring-1 transition ${
+          active || expanded ? 'bg-brand-50 text-brand-700 ring-brand-200' : 'bg-white text-stone-700 ring-stone-200 group-enabled:group-hover:bg-stone-50'
+        }`}
+      >
+        <Icon className="size-5" strokeWidth={2.25} aria-hidden />
+      </span>
+      {label}
+    </button>
   )
 }

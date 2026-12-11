@@ -1,5 +1,6 @@
-import { ArrowLeft, BookMarked, Camera, CheckCircle2, FileQuestion, Lightbulb, Loader2, Sparkles, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, BookMarked, Building2, Camera, CheckCircle2, FileQuestion, Lightbulb, Loader2, NotebookPen, Play, RotateCcw, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { courseCode, coverColors } from '../lib/homeFeed.js'
 import { formatResetTime } from '../lib/billing.js'
 import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, solveQuestion, updateSolved, waitForSolve } from '../lib/pastQuestions.js'
 import { fetchPaper } from '../lib/paperBank.js'
@@ -330,8 +331,27 @@ function Working({ status, onCancel }) {
 }
 
 // A solved paper: the student's own (onDelete, and `footer` to share it), or
-// one from the bank (`bar` says where it came from).
+// one from the bank (`bar`: Save, Share and Report). One big button takes the
+// student to the next question they haven't checked yet.
 function Solved({ paper, entries, onOpenPack, onBack, onDelete, bar, footer }) {
+  const [shown, setShown] = useState(() => new Set())
+  const total = paper.questions.length
+  const done = shown.size
+  const next = paper.questions.findIndex((_, i) => !shown.has(i))
+  const code = courseCode(paper.course, paper.title) || (paper.practice ? 'Practice' : 'Paper')
+  const [from, to] = coverColors(paper.course || paper.title || '')
+
+  function go(i) {
+    document.getElementById(`q-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  function practise() {
+    if (next === -1) {
+      setShown(new Set())
+      go(0)
+    } else go(next)
+  }
+  const label = next === -1 ? 'Practise again' : done === 0 ? 'Start practising' : `Keep going · Q${paper.questions[next].number}`
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-center justify-between gap-3">
@@ -351,32 +371,66 @@ function Solved({ paper, entries, onOpenPack, onBack, onDelete, bar, footer }) {
           </Button>
         )}
       </div>
-      <div>
-        <Eyebrow>{paper.course || (paper.practice ? 'Practice questions' : 'Past questions')}</Eyebrow>
-        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">{paper.title}</h1>
-        <p className="mt-1 text-sm text-stone-500">
-          {paper.practice
-            ? `${paper.questions.length} practice question${paper.questions.length === 1 ? '' : 's'} with worked answers, written by StudyPack. Try each one first, then check the working.`
-            : paper.single
-            ? 'Solved by Neo. Try it yourself first, then check the working.'
-            : `${paper.questions.length} question${paper.questions.length === 1 ? '' : 's'}, solved by Neo. Try each one first, then check the working.`}
-        </p>
-      </div>
-      {bar}
+
+      <section className="card overflow-hidden" aria-labelledby="paper-title">
+        <div className="relative flex h-32 items-end overflow-hidden p-5 text-white sm:h-40" style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}>
+          <span className="absolute -top-10 -right-10 size-40 rounded-full bg-white/10" aria-hidden />
+          <span className="absolute top-12 right-16 size-16 rounded-full bg-white/10" aria-hidden />
+          {(paper.practice || bar) && (
+            <span className="absolute top-4 left-5 inline-flex items-center gap-1 rounded-full bg-black/20 px-2.5 py-1 text-xs font-semibold backdrop-blur-sm">
+              {paper.practice ? <NotebookPen className="size-3.5" aria-hidden /> : <Building2 className="size-3.5" aria-hidden />}
+              {paper.practice ? 'Practice paper' : [paper.university, paper.year && `${paper.year} session`].filter(Boolean).join(' · ')}
+            </span>
+          )}
+          <span className="relative text-4xl font-extrabold tracking-tight sm:text-5xl">{code}</span>
+        </div>
+        <div className="space-y-4 p-5">
+          <div>
+            <h1 id="paper-title" className="text-xl font-extrabold tracking-tight text-stone-900 sm:text-2xl">
+              {paper.title}
+            </h1>
+            <p className="mt-1 text-sm text-stone-500">
+              {paper.single ? 'Solved by Neo' : `${total} question${total === 1 ? '' : 's'}`}
+              {paper.single ? '' : paper.practice ? ' · worked answers' : ' · solved by Neo'}
+              {paper.practice ? ' · written by StudyPack from course material, not a real exam paper' : bar ? ' · shared by a student' : ''}
+            </p>
+          </div>
+          <Button variant="primary" size="lg" className="w-full" icon={next === -1 ? RotateCcw : Play} onClick={practise}>
+            {label}
+          </Button>
+          <div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-stone-100" aria-hidden>
+              <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+            </div>
+            <p className="mt-1.5 text-xs text-stone-500">
+              {done === 0 ? 'Try each one first, then check the working.' : `${done} of ${total} ${paper.practice ? 'answers' : 'solutions'} checked`}
+            </p>
+          </div>
+          {bar}
+        </div>
+      </section>
       {footer}
       <ol className="space-y-4">
         {paper.questions.map((q, i) => (
-          <Question key={`${q.number}-${i}`} q={q} practice={paper.practice} revise={packToRevise(q, entries)} onOpenPack={onOpenPack} />
+          <Question
+            key={`${q.number}-${i}`}
+            id={`q-${i}`}
+            q={q}
+            practice={paper.practice}
+            revise={packToRevise(q, entries)}
+            onOpenPack={onOpenPack}
+            shown={shown.has(i)}
+            onShow={() => setShown((s) => new Set(s).add(i))}
+          />
         ))}
       </ol>
     </div>
   )
 }
 
-function Question({ q, practice, revise, onOpenPack }) {
-  const [shown, setShown] = useState(false)
+function Question({ id, q, practice, revise, onOpenPack, shown, onShow }) {
   return (
-    <li className="card overflow-hidden">
+    <li id={id} className="card scroll-mt-20 overflow-hidden">
       <div className="space-y-2 p-5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-lg bg-brand-600 px-2 py-0.5 text-sm font-bold text-white">Q{q.number}</span>
@@ -427,7 +481,7 @@ function Question({ q, practice, revise, onOpenPack }) {
         </div>
       ) : (
         <div className="border-t border-stone-100 p-3">
-          <button type="button" onClick={() => setShown(true)} className="w-full rounded-xl py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
+          <button type="button" onClick={onShow} className="w-full rounded-xl py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
             {practice ? 'Show the worked answer' : 'Show Neo’s solution'}
           </button>
         </div>
