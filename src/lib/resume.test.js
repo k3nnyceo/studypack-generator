@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { paperKey, readChecked, readLast, rememberPack, rememberPaper, resumeItem, saveChecked } from './resume.js'
+import { paperKey, readChecked, readLast, readPaper, rememberPack, rememberPaper, resumeItem, savePaper } from './resume.js'
 
 const store = () => {
   const data = new Map()
@@ -30,22 +30,37 @@ test('the last pack comes back with the screen it was on', () => {
 
 test('opening a paper without checking anything writes nothing (so it never beats newer progress from another device)', () => {
   const s = store()
-  saveChecked('bank:p1', new Set(), s, 100)
+  savePaper('bank:p1', { checked: new Set() }, s, 100)
   assert.equal(s.getItem('studypack.paper-progress.v1'), null)
-  saveChecked('bank:p1', new Set([1]), s, 200)
-  saveChecked('bank:p1', new Set([1]), s, 300)
+  savePaper('bank:p1', { checked: new Set([1]) }, s, 200)
+  savePaper('bank:p1', { checked: new Set([1]) }, s, 300)
   assert.equal(JSON.parse(s.getItem('studypack.paper-progress.v1'))['bank:p1'].at, 200)
 })
 
 test('a paper shows how far the student got, and goes once every answer is checked', () => {
   const s = store()
   rememberPaper({ key: 'bank:p1', title: 'MTH 101 practice questions', course: 'MTH 101', total: 3, practice: true }, s)
-  assert.deepEqual(resumeItem(readLast(s), { storage: s }), { kind: 'paper', source: 'bank', id: 'p1', title: 'MTH 101 practice questions', course: 'MTH 101', practice: true, total: 3, done: 0 })
-  saveChecked('bank:p1', new Set([2, 0]), s)
+  assert.deepEqual(resumeItem(readLast(s), { storage: s }), { kind: 'paper', source: 'bank', id: 'p1', title: 'MTH 101 practice questions', course: 'MTH 101', practice: true, total: 3, done: 0, missed: 0 })
+  savePaper('bank:p1', { checked: new Set([2, 0]) }, s)
   assert.deepEqual([...readChecked('bank:p1', s)], [0, 2])
   assert.equal(resumeItem(readLast(s), { storage: s }).done, 2)
-  saveChecked('bank:p1', new Set([0, 1, 2]), s)
+  savePaper('bank:p1', { checked: new Set([0, 1, 2]) }, s)
   assert.equal(resumeItem(readLast(s), { storage: s }), null)
+})
+
+test('"Got it" and "Missed it" are kept; a finished paper with misses stays on home to redo them', () => {
+  const s = store()
+  rememberPaper({ key: 'bank:p1', title: 'MTH 101 practice questions', course: 'MTH 101', total: 3, practice: true }, s)
+  savePaper('bank:p1', { checked: new Set([0, 1]), marks: { 0: 'got', 1: 'missed', 2: 'got' } }, s, 100)
+  assert.deepEqual(JSON.parse(s.getItem('studypack.paper-progress.v1'))['bank:p1'], { checked: [0, 1], got: [0], missed: [1], at: 100 }, 'no mark for an unchecked answer')
+  assert.deepEqual(readPaper('bank:p1', s).marks, { 0: 'got', 1: 'missed' })
+  assert.equal(resumeItem(readLast(s), { storage: s }).missed, 1)
+  savePaper('bank:p1', { checked: new Set([0, 1]), marks: { 0: 'got', 1: 'got' } }, s, 200)
+  assert.equal(JSON.parse(s.getItem('studypack.paper-progress.v1'))['bank:p1'].at, 200, 'changing a mark counts as newer')
+  savePaper('bank:p1', { checked: new Set([0, 1, 2]), marks: { 0: 'got', 1: 'missed' } }, s)
+  assert.deepEqual(resumeItem(readLast(s), { storage: s }), { kind: 'paper', source: 'bank', id: 'p1', title: 'MTH 101 practice questions', course: 'MTH 101', practice: true, total: 3, done: 3, missed: 1 })
+  savePaper('bank:p1', { checked: new Set([0, 1, 2]), marks: { 0: 'got', 1: 'got' } }, s)
+  assert.equal(resumeItem(readLast(s), { storage: s }), null, 'all checked, none missed')
 })
 
 test("a deleted paper of the student's own isn't offered", () => {
@@ -57,7 +72,7 @@ test("a deleted paper of the student's own isn't offered", () => {
 
 test('progress is kept for the 30 most recent papers', () => {
   const s = store()
-  for (let i = 0; i < 32; i++) saveChecked(`bank:p${i}`, new Set([0]), s, 1000 + i)
+  for (let i = 0; i < 32; i++) savePaper(`bank:p${i}`, { checked: new Set([0]) }, s, 1000 + i)
   assert.equal(readChecked('bank:p0', s).size, 0)
   assert.equal(readChecked('bank:p1', s).size, 0)
   assert.equal(readChecked('bank:p2', s).size, 1)

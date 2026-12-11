@@ -8,7 +8,7 @@
 //     plan: { exams: [{ id, course, date }], removed: [exam id], done: { day: [task id] } },
 //     cards: { [pack fingerprint]: { [card id]: { box, due, at? } } },
 //     results: { [pack fingerprint]: { [question id]: { tries, missed, last, at } } },
-//     papers: { ['bank:<id>' | 'own:<id>']: { checked: [question index], at } },
+//     papers: { ['bank:<id>' | 'own:<id>']: { checked: [question index], got: [index], missed: [index], at } },
 //     last: { kind: 'pack' | 'paper', id, at, … } }   (src/lib/resume.js)
 //
 // XP, sessions and focus minutes are counted per device: each device only ever
@@ -85,8 +85,12 @@ export function mergeRecords(a, b) {
 const PAPERS_KEPT = 30
 function cleanPaper(record) {
   if (!record || typeof record !== 'object' || !Number.isFinite(record.at)) return null
-  const checked = Array.isArray(record.checked) ? [...new Set(record.checked.filter((i) => Number.isInteger(i) && i >= 0 && i < 500))].sort((x, y) => x - y) : []
-  return { checked, at: record.at }
+  const ints = (list) => (Array.isArray(list) ? [...new Set(list.filter((i) => Number.isInteger(i) && i >= 0 && i < 500))].sort((x, y) => x - y) : [])
+  const checked = ints(record.checked)
+  // "Got it" and "Missed it" only count for answers checked, and not both.
+  const got = ints(record.got).filter((i) => checked.includes(i))
+  const missed = ints(record.missed).filter((i) => checked.includes(i) && !got.includes(i))
+  return { checked, got, missed, at: record.at }
 }
 export function mergePapers(a, b) {
   const out = {}

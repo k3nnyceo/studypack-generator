@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-paper-marks',
+    title: 'Got it or missed it?',
+    body: 'After you check an answer in a past paper, tap Got it or Missed it. The bar shows your score, and when you finish, one tap takes you back through just the ones you missed.',
+  },
+  {
     id: '2026-12-papers-sync',
     title: 'Your papers follow you',
     body: 'Signed in, the answers you’ve checked in a past paper, and where you left off, now show on your other devices too. Start on your phone, carry on on a laptop.',

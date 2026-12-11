@@ -47,9 +47,11 @@ test('past-paper progress: the newer list per paper wins, 30 papers kept, junk d
   const phone = { 'bank:p1': { checked: [0, 1], at: 200 }, 'bank:p2': { checked: [3], at: 50 } }
   const laptop = { 'bank:p1': { checked: [], at: 300 }, 'own:x9': { checked: [2, 2, -1, 'a', 0], at: 10 }, 'evil key': { checked: [1], at: 999 }, 'bank:p3': { checked: [1] } }
   const merged = mergePapers(phone, laptop)
-  assert.deepEqual(merged['bank:p1'], { checked: [], at: 300 }, '"Practise again" later on the laptop clears it')
-  assert.deepEqual(merged['bank:p2'], { checked: [3], at: 50 })
-  assert.deepEqual(merged['own:x9'], { checked: [0, 2], at: 10 })
+  assert.deepEqual(merged['bank:p1'], { checked: [], got: [], missed: [], at: 300 }, '"Practise again" later on the laptop clears it')
+  assert.deepEqual(merged['bank:p2'], { checked: [3], got: [], missed: [], at: 50 })
+  assert.deepEqual(merged['own:x9'], { checked: [0, 2], got: [], missed: [], at: 10 })
+  const marked = mergePapers({ 'bank:m': { checked: [0, 1, 2], got: [0, 1, 5], missed: [1, 2, 'x'], at: 1 } }, {})
+  assert.deepEqual(marked['bank:m'], { checked: [0, 1, 2], got: [0, 1], missed: [2], at: 1 }, 'marks only on checked answers, never both')
   assert.equal(merged['evil key'], undefined)
   assert.equal(merged['bank:p3'], undefined, 'no time: dropped')
   const many = Object.fromEntries(Array.from({ length: 35 }, (_, i) => [`bank:q${i}`, { checked: [0], at: i }]))
@@ -67,6 +69,6 @@ test('the pack or paper last open: the newer one, cleaned', () => {
   assert.deepEqual(mergeLast(pack, null), { kind: 'pack', id: 'e1', fingerprint: 'fp', view: 'quiz', at: 100 })
   assert.equal(mergeLast({ kind: 'other', id: 'x', at: 1 }, { id: 'y' }), null)
   const merged = mergeProgress({}, { device: 'phone-123456', own: {}, papers: { 'bank:p1': { checked: [1], at: 5 } }, last: paper })
-  assert.deepEqual(merged.papers, { 'bank:p1': { checked: [1], at: 5 } })
+  assert.deepEqual(merged.papers, { 'bank:p1': { checked: [1], got: [], missed: [], at: 5 } })
   assert.deepEqual(merged.last, paper)
 })

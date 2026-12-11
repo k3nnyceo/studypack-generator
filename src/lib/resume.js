@@ -1,7 +1,8 @@
 // "Pick up where you left off" on the home screen (src/components/HomeFeed.jsx).
 // This device remembers the last pack or paper the student opened (and which
 // screen of a pack), plus which answers they've checked in each paper, so a
-// paper opens where they stopped.
+// paper opens where they stopped. Each checked answer can be marked "Got it"
+// or "Missed it".
 
 const LAST_KEY = 'studypack.resume.v1'
 const CHECKED_KEY = 'studypack.paper-progress.v1'
@@ -49,21 +50,33 @@ export function rememberPaper({ key, title, course, total, practice }, storage =
   write(LAST_KEY, { kind: 'paper', id: key, title: String(title ?? '').slice(0, 120), course: String(course ?? '').slice(0, 20), total, practice: Boolean(practice), at: now }, storage)
 }
 
-export function readChecked(key, storage = globalThis.localStorage) {
-  const list = read(CHECKED_KEY, {}, storage)[key]?.checked
-  return new Set(Array.isArray(list) ? list.filter(Number.isInteger) : [])
+// A paper's progress on this device: the answers checked, and how the student
+// marked each one ({ [question index]: 'got' | 'missed' }).
+export function readPaper(key, storage = globalThis.localStorage) {
+  const record = read(CHECKED_KEY, {}, storage)[key] ?? {}
+  const ints = (list) => (Array.isArray(list) ? list.filter(Number.isInteger) : [])
+  const checked = new Set(ints(record.checked))
+  const marks = {}
+  for (const i of ints(record.got)) if (checked.has(i)) marks[i] = 'got'
+  for (const i of ints(record.missed)) if (checked.has(i) && !marks[i]) marks[i] = 'missed'
+  return { checked, marks }
 }
 
-// Keeps the 30 papers touched most recently. Nothing is written when the list
-// hasn't changed: progress syncs across devices with the newest list winning,
+export const readChecked = (key, storage = globalThis.localStorage) => readPaper(key, storage).checked
+
+// Keeps the 30 papers touched most recently. Nothing is written when nothing
+// has changed: progress syncs across devices with the newest record winning,
 // so merely opening a paper (before this device has synced) mustn't count as
-// a newer, emptier list.
-export function saveChecked(key, checked, storage = globalThis.localStorage, now = Date.now()) {
+// a newer, emptier one.
+export function savePaper(key, { checked, marks = {} }, storage = globalThis.localStorage, now = Date.now()) {
   const all = read(CHECKED_KEY, {}, storage)
   const list = [...checked].sort((a, b) => a - b)
-  const before = Array.isArray(all[key]?.checked) ? all[key].checked : []
-  if (before.length === list.length && before.every((n, i) => n === list[i])) return
-  all[key] = { checked: list, at: now }
+  const marked = (mark) => list.filter((i) => marks[i] === mark)
+  const record = { checked: list, got: marked('got'), missed: marked('missed') }
+  const before = all[key] ?? {}
+  const same = (a, b) => (Array.isArray(a) ? a : []).join() === b.join()
+  if (same(before.checked, record.checked) && same(before.got, record.got) && same(before.missed, record.missed)) return
+  all[key] = { ...record, at: now }
   const kept = Object.entries(all)
     .sort(([, a], [, b]) => (b.at ?? 0) - (a.at ?? 0))
     .slice(0, MAX_PAPERS)
@@ -71,7 +84,8 @@ export function saveChecked(key, checked, storage = globalThis.localStorage, now
 }
 
 // What the home card shows, or null when there's nothing to go back to: the
-// pack was deleted, a saved paper was deleted, or every answer is checked.
+// pack was deleted, a saved paper was deleted, or every answer is checked and
+// none was marked "Missed it".
 // `ownPapers` are the student's solved papers (src/lib/pastQuestions.js).
 export function resumeItem(last, { entries = [], ownPapers = [], storage = globalThis.localStorage } = {}) {
   if (!last) return null
@@ -82,7 +96,9 @@ export function resumeItem(last, { entries = [], ownPapers = [], storage = globa
   const [source, id] = last.id.split(/:(.*)/s)
   if (source === 'own' && !ownPapers.some((p) => p.id === id)) return null
   const total = Number(last.total) || 0
-  const done = readChecked(last.id, storage).size
-  if (total && done >= total) return null
-  return { kind: 'paper', source, id, title: last.title, course: last.course, practice: last.practice, total, done }
+  const { checked, marks } = readPaper(last.id, storage)
+  const done = checked.size
+  const missed = Object.values(marks).filter((m) => m === 'missed').length
+  if (total && done >= total && !missed) return null // finished, nothing to redo
+  return { kind: 'paper', source, id, title: last.title, course: last.course, practice: last.practice, total, done, missed }
 }

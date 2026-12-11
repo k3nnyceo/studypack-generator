@@ -1,7 +1,7 @@
-import { ArrowLeft, BookMarked, Building2, Camera, CheckCircle2, FileQuestion, Lightbulb, Loader2, NotebookPen, Play, RotateCcw, Sparkles, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, BookMarked, Building2, Camera, Check, CheckCircle2, FileQuestion, Lightbulb, Loader2, NotebookPen, Play, RotateCcw, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { courseCode, coverColors } from '../lib/homeFeed.js'
-import { paperKey, readChecked, rememberPaper, saveChecked } from '../lib/resume.js'
+import { paperKey, readPaper, rememberPaper, savePaper } from '../lib/resume.js'
 import { formatResetTime } from '../lib/billing.js'
 import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, solveQuestion, updateSolved, waitForSolve } from '../lib/pastQuestions.js'
 import { fetchPaper } from '../lib/paperBank.js'
@@ -344,31 +344,61 @@ function Working({ status, onCancel }) {
 
 // A solved paper: the student's own (onDelete, and `footer` to share it), or
 // one from the bank (`bar`: Save, Share and Report). One big button takes the
-// student to the next question they haven't checked yet.
-// Answers checked are kept on this device under `progressKey`, and this paper
-// becomes the home screen's "Pick up where you left off".
+// student to the next question they haven't checked yet, and once they're all
+// checked, back through the ones marked "Missed it".
+// Answers checked (and marked) are kept under `progressKey`, follow the
+// account, and make this paper the home screen's "Pick up where you left off".
 function Solved({ paper, progressKey, entries, onOpenPack, onBack, onDelete, bar, footer }) {
-  const [shown, setShown] = useState(() => readChecked(progressKey))
+  const [progress, setProgress] = useState(() => readPaper(progressKey))
+  const { checked: shown, marks } = progress
   useEffect(() => {
     rememberPaper({ key: progressKey, title: paper.title, course: paper.course, total: paper.questions.length, practice: paper.practice })
   }, [progressKey, paper])
-  useEffect(() => saveChecked(progressKey, shown), [progressKey, shown])
+  useEffect(() => savePaper(progressKey, progress), [progressKey, progress])
   const total = paper.questions.length
   const done = shown.size
   const next = paper.questions.findIndex((_, i) => !shown.has(i))
+  const missedList = paper.questions.map((_, i) => i).filter((i) => marks[i] === 'missed')
+  const got = Object.values(marks).filter((m) => m === 'got').length
+  const missed = missedList.length
   const code = courseCode(paper.course, paper.title) || (paper.practice ? 'Practice' : 'Paper')
   const [from, to] = coverColors(paper.course || paper.title || '')
 
   function go(i) {
     document.getElementById(`q-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
-  function practise() {
-    if (next === -1) {
-      setShown(new Set())
-      go(0)
-    } else go(next)
+  function startAgain() {
+    setProgress({ checked: new Set(), marks: {} })
+    go(0)
   }
-  const label = next === -1 ? 'Practise again' : done === 0 ? 'Start practising' : `Keep going · Q${paper.questions[next].number}`
+  // Hides the answers to the ones missed, so they can be tried again.
+  function redoMissed() {
+    setProgress(({ checked, marks }) => ({
+      checked: new Set([...checked].filter((i) => marks[i] !== 'missed')),
+      marks: Object.fromEntries(Object.entries(marks).filter(([, m]) => m !== 'missed')),
+    }))
+    go(missedList[0])
+  }
+  function practise() {
+    if (next !== -1) go(next)
+    else if (missed) redoMissed()
+    else startAgain()
+  }
+  function mark(i, value) {
+    setProgress(({ checked, marks }) => {
+      const nextMarks = { ...marks }
+      if (nextMarks[i] === value) delete nextMarks[i]
+      else nextMarks[i] = value
+      return { checked, marks: nextMarks }
+    })
+  }
+  const label =
+    next !== -1 ? (done === 0 ? 'Start practising' : `Keep going · Q${paper.questions[next].number}`) : missed ? `Redo the ${missed === 1 ? 'one' : missed} you missed` : 'Practise again'
+  const pct = (n) => `${total ? (n / total) * 100 : 0}%`
+  const summary =
+    done === 0
+      ? 'Try each one first, then check the working.'
+      : [`${done} of ${total} ${paper.practice ? 'answers' : 'solutions'} checked`, got && `${got} got it`, missed && `${missed} missed`].filter(Boolean).join(' · ')
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -417,12 +447,17 @@ function Solved({ paper, progressKey, entries, onOpenPack, onBack, onDelete, bar
             {label}
           </Button>
           <div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-stone-100" aria-hidden>
-              <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+            <div className="flex h-1.5 overflow-hidden rounded-full bg-stone-100" aria-hidden>
+              <div className="h-full bg-emerald-500 transition-all" style={{ width: pct(got) }} />
+              <div className="h-full bg-rose-500 transition-all" style={{ width: pct(missed) }} />
+              <div className="h-full bg-brand-500 transition-all" style={{ width: pct(done - got - missed) }} />
             </div>
-            <p className="mt-1.5 text-xs text-stone-500">
-              {done === 0 ? 'Try each one first, then check the working.' : `${done} of ${total} ${paper.practice ? 'answers' : 'solutions'} checked`}
-            </p>
+            <p className="mt-1.5 text-xs text-stone-500">{summary}</p>
+            {next === -1 && missed > 0 && (
+              <button type="button" onClick={startAgain} className="mt-2 text-xs font-semibold text-brand-700 hover:underline">
+                Or start again from Q{paper.questions[0].number}
+              </button>
+            )}
           </div>
           {bar}
         </div>
@@ -438,7 +473,9 @@ function Solved({ paper, progressKey, entries, onOpenPack, onBack, onDelete, bar
             revise={packToRevise(q, entries)}
             onOpenPack={onOpenPack}
             shown={shown.has(i)}
-            onShow={() => setShown((s) => new Set(s).add(i))}
+            onShow={() => setProgress((p) => ({ ...p, checked: new Set(p.checked).add(i) }))}
+            mark={marks[i]}
+            onMark={(value) => mark(i, value)}
           />
         ))}
       </ol>
@@ -446,7 +483,7 @@ function Solved({ paper, progressKey, entries, onOpenPack, onBack, onDelete, bar
   )
 }
 
-function Question({ id, q, practice, revise, onOpenPack, shown, onShow }) {
+function Question({ id, q, practice, revise, onOpenPack, shown, onShow, mark, onMark }) {
   return (
     <li id={id} className="card scroll-mt-20 overflow-hidden">
       <div className="space-y-2 p-5">
@@ -454,6 +491,14 @@ function Question({ id, q, practice, revise, onOpenPack, shown, onShow }) {
           <span className="rounded-lg bg-brand-600 px-2 py-0.5 text-sm font-bold text-white">Q{q.number}</span>
           {q.marks && <Badge>{q.marks}</Badge>}
           {q.topic && <Badge tone="brand">{q.topic}</Badge>}
+          {mark && (
+            <span
+              className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${mark === 'got' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}
+            >
+              {mark === 'got' ? <Check className="size-3.5" aria-hidden /> : <X className="size-3.5" aria-hidden />}
+              {mark === 'got' ? 'Got it' : 'Missed'}
+            </span>
+          )}
         </div>
         <div className="text-[15px] leading-relaxed whitespace-pre-line text-stone-900">
           <Rich text={q.question} />
@@ -496,6 +541,17 @@ function Question({ id, q, practice, revise, onOpenPack, shown, onShow }) {
               <span className="truncate">Revise this: {revise.topic || revise.title}</span>
             </button>
           )}
+          <div className="space-y-2.5 border-t border-stone-200/70 pt-4">
+            <p className="text-sm font-semibold text-stone-700">How did you do?</p>
+            <div className="grid grid-cols-2 gap-2">
+              <MarkButton active={mark === 'got'} icon={Check} tone="bg-emerald-500 ring-emerald-500" onClick={() => onMark('got')}>
+                Got it
+              </MarkButton>
+              <MarkButton active={mark === 'missed'} icon={X} tone="bg-rose-500 ring-rose-500" onClick={() => onMark('missed')}>
+                Missed it
+              </MarkButton>
+            </div>
+          </div>
         </div>
       ) : (
         <div className="border-t border-stone-100 p-3">
@@ -505,5 +561,20 @@ function Question({ id, q, practice, revise, onOpenPack, shown, onShow }) {
         </div>
       )}
     </li>
+  )
+}
+
+// Tapping the chosen one again clears it.
+function MarkButton({ active, icon: Icon, tone, onClick, children }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 transition ${active ? `${tone} text-white` : 'bg-white text-stone-700 ring-stone-200 hover:bg-stone-100'}`}
+    >
+      <Icon className="size-4" aria-hidden />
+      {children}
+    </button>
   )
 }

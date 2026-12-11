@@ -133,7 +133,14 @@ export function HomePickUp({ entries, onOpenPack, onOpenPaper, className = '' })
   const bare = pack ? withoutCode(item.entry.topic) : String(item.title ?? '').replace(/^\s*[A-Z]{2,4}\s?\d{3}\s+/i, '')
   const title = bare ? bare[0].toUpperCase() + bare.slice(1) : pack ? item.entry.title : item.title
   const [from, to] = coverColors(pack ? item.entry.course || item.entry.topic || '' : item.course || item.title || '')
-  const detail = pack ? item.where : item.done ? `${item.done} of ${item.total} ${item.practice ? 'answers' : 'solutions'} checked` : `${item.total} questions · not started`
+  const checkedText = `${item.done} of ${item.total} ${item.practice ? 'answers' : 'solutions'} checked`
+  const detail = pack
+    ? item.where
+    : item.done >= item.total && item.missed
+      ? `Redo the ${item.missed === 1 ? 'one' : item.missed} you missed`
+      : item.done
+        ? [checkedText, item.missed && `${item.missed} missed`].filter(Boolean).join(' · ')
+        : `${item.total} questions · not started`
   const open = () => (pack ? onOpenPack(item.entry, item.view) : onOpenPaper(item.source === 'own' ? `own:${item.id}` : item.id))
 
   return (
