@@ -1,5 +1,5 @@
-import { ChevronDown, ChevronRight, Download, MessagesSquare, NotebookPen, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Check, ChevronDown, ChevronRight, Download, MessagesSquare, NotebookPen, X } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { DISCORD_URL, X_URL } from '../config.js'
 import { browseBank } from '../lib/paperBank.js'
 import { buildFlashcards } from '../lib/flashcards.js'
@@ -66,21 +66,7 @@ export default function HomeFeed({ entries, online, onOpenPack, onViewLibrary, o
             <>
               Practice papers for{' '}
               {levels.length > 1 ? (
-                <span className="relative inline-flex items-center">
-                  <select
-                    aria-label="Level"
-                    value={shownLevel}
-                    onChange={(e) => setLevel(Number(e.target.value))}
-                    className="cursor-pointer appearance-none border-b-2 border-brand-500 bg-transparent pr-5 font-extrabold text-brand-700 outline-none"
-                  >
-                    {levels.map((l) => (
-                      <option key={l} value={l}>
-                        {l} level
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-0 size-4 text-brand-600" aria-hidden />
-                </span>
+                <LevelMenu levels={levels} value={shownLevel} onChange={setLevel} />
               ) : (
                 <span className="text-brand-700">{shownLevel} level</span>
               )}
@@ -121,6 +107,68 @@ export default function HomeFeed({ entries, online, onOpenPack, onViewLibrary, o
 
       <WithInstall>{(install) => <Actions install={install} hidden={hidden} onClose={close} />}</WithInstall>
     </div>
+  )
+}
+
+// "100 level ▾": a small menu in the app's style (not the browser's own list).
+function LevelMenu({ levels, value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  const listId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    const away = (e) => !ref.current?.contains(e.target) && setOpen(false)
+    const key = (e) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', key)
+    }
+  }, [open])
+
+  return (
+    <span ref={ref} className="relative inline-block">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-label={`Level: ${value} level. Change`}
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex items-center gap-1 border-b-2 border-brand-500 font-extrabold text-brand-700 transition hover:border-brand-600 hover:text-brand-600"
+      >
+        {value} level
+        <ChevronDown className={`size-4 transition ${open ? 'rotate-180' : ''}`} strokeWidth={2.75} aria-hidden />
+      </button>
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Level"
+          className="animate-page-in absolute top-full left-0 z-30 mt-2 min-w-40 rounded-2xl bg-white p-1.5 text-base font-semibold tracking-normal shadow-elevated ring-1 ring-stone-200"
+        >
+          {levels.map((l) => (
+            <li key={l} role="option" aria-selected={l === value}>
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(l)
+                  setOpen(false)
+                }}
+                className={`flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left transition ${
+                  l === value ? 'bg-brand-50 text-brand-700' : 'text-stone-700 hover:bg-stone-100'
+                }`}
+              >
+                {l} level
+                {l === value && <Check className="size-4" strokeWidth={2.75} aria-hidden />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </span>
   )
 }
 
