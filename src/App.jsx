@@ -23,6 +23,7 @@ import Today, { TodayStrip } from './components/Today.jsx'
 import BottomNav from './components/BottomNav.jsx'
 import WhatsNew from './components/WhatsNew.jsx'
 import GettingStarted from './components/GettingStarted.jsx'
+import HomeFeed, { HomeGreeting } from './components/HomeFeed.jsx'
 import { checklist, readStart, saveStart } from './lib/gettingStarted.js'
 import Reminders from './components/Reminders.jsx'
 import WeeklyEmail from './components/WeeklyEmail.jsx'
@@ -106,6 +107,13 @@ const viewFromUrl = () => {
   const view = window.location.hash.replace(/^#\/?/, '')
   return VIEWS.includes(view) ? view : 'home'
 }
+// Scrolls to an element once a newly opened screen has drawn it (up to 3 s).
+function scrollWhenShown(selector, tries = 30) {
+  const el = document.querySelector(selector)
+  if (el) return el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  if (tries > 0) setTimeout(() => scrollWhenShown(selector, tries - 1), 100)
+}
+
 const urlFor = (view) => (view === 'home' ? window.location.pathname + window.location.search : `#/${view}`)
 const initialView = paymentReturn ? 'plans' : linkedPack ? 'explore' : linkedPaper ? 'solve' : linkedClass ? 'class' : NEEDS_PACK.includes(viewFromUrl()) ? 'home' : viewFromUrl()
 window.history.replaceState({ view: initialView }, '', urlFor(initialView))
@@ -813,10 +821,11 @@ export default function App() {
         </div>
       )}
 
-      <main className={`mx-auto px-4 pb-24 sm:px-6 ${view === 'home' ? 'max-w-5xl pt-12 sm:pt-20' : 'max-w-5xl pt-8 sm:pt-10'}`}>
+      <main className={`mx-auto px-4 pb-24 sm:px-6 ${view === 'home' && !auth.user ? 'max-w-5xl pt-12 sm:pt-20' : 'max-w-5xl pt-8 sm:pt-10'}`}>
         <div key={view} className="animate-page-in">
           {/* "New in StudyPack", for students who've been here before. */}
           {/* "Get started" for new students; "New in StudyPack" for students who've been here before. */}
+          {view === 'home' && auth.user && <HomeGreeting user={auth.user} className="mb-6" />}
           {view === 'home' && auth.user && (
             <GettingStarted
               signedIn
@@ -951,6 +960,24 @@ export default function App() {
               onOpenPack={openFromLibrary}
               onDeletePack={deleteFromLibrary}
               onViewLibrary={() => navigate('library')}
+              feed={
+                auth.user ? (
+                  <HomeFeed
+                    entries={library.entries}
+                    online={online}
+                    onOpenPack={openFromLibrary}
+                    onViewLibrary={() => navigate('library')}
+                    onOpenPaper={(id) => {
+                      setPaperLink(id)
+                      navigate('solve')
+                    }}
+                    onOpenBank={() => {
+                      navigate('solve')
+                      scrollWhenShown('#bank-heading')
+                    }}
+                  />
+                ) : null
+              }
             />
           )}
 

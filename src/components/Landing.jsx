@@ -61,7 +61,13 @@ export default function Landing({
   onOpenPack,
   onDeletePack,
   onViewLibrary,
+  greeting,
+  feed,
 }) {
+  // Signed in: a greeting, a slim upload row and the home feed
+  // (src/components/HomeFeed.jsx) instead of the pitch.
+  const home = Boolean(feed)
+  const chip = home ? { variant: 'soft', size: 'sm' } : { variant: 'ghost' }
   const emailSignIn = useEmailSignIn()
   // On a phone, messages under the dropzone are below the fold; bring a new
   // one into view, or it looks like nothing happened.
@@ -79,8 +85,12 @@ export default function Landing({
   }, [message])
 
   return (
-    <div className="space-y-20 sm:space-y-28">
-      <section className="mx-auto max-w-3xl text-center">
+    <div className={home ? 'space-y-10' : 'space-y-20 sm:space-y-28'}>
+      <section className={home ? 'mx-auto max-w-3xl' : 'mx-auto max-w-3xl text-center'}>
+        {home ? (
+          greeting
+        ) : (
+          <>
         <Badge tone="brand" className="mb-6 px-3 py-1">
           <Lock className="size-3" strokeWidth={2.75} aria-hidden />
           {/* With AI on, extracted text goes to Claude, so only claim what stays true. */}
@@ -99,29 +109,39 @@ export default function Landing({
           Summaries, key definitions, worked examples, flashcards and quizzes, all built from your own course
           material.
         </p>
+          </>
+        )}
 
-        <div className="mt-10 text-left">
-          <UploadDropzone onFile={onFile} disabled={status === 'parsing'} />
+        <div className={home ? 'mt-5 text-left' : 'mt-10 text-left'}>
+          <UploadDropzone onFile={onFile} disabled={status === 'parsing'} compact={home} />
         </div>
 
-        {/* Wraps onto more lines instead of running off a narrow screen. */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-2.5">
-          <span className="w-full text-sm text-stone-500 sm:w-auto sm:pr-1">No notes handy?</span>
-          <Button variant="soft" icon={Sparkles} onClick={onTrySample} disabled={status === 'parsing'}>
-            Try a sample study pack
-          </Button>
-          <Button variant="ghost" icon={LibraryBig} onClick={onBrowseShared} disabled={status === 'parsing'}>
+        {/* Wraps onto more lines instead of running off a narrow screen; one sideways row on the home feed. */}
+        <div
+          className={
+            home
+              ? 'no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [&>button]:shrink-0'
+              : 'mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-2.5'
+          }
+        >
+          {!home && <span className="w-full text-sm text-stone-500 sm:w-auto sm:pr-1">No notes handy?</span>}
+          {!home && (
+            <Button variant="soft" icon={Sparkles} onClick={onTrySample} disabled={status === 'parsing'}>
+              Try a sample study pack
+            </Button>
+          )}
+          <Button {...chip} icon={LibraryBig} onClick={onBrowseShared} disabled={status === 'parsing'}>
             Browse ready-made packs
           </Button>
           {onSolve && (
-            <Button variant="ghost" icon={FileQuestion} onClick={onSolve} disabled={status === 'parsing'}>
+            <Button {...chip} icon={FileQuestion} onClick={onSolve} disabled={status === 'parsing'}>
               Solve past questions
             </Button>
           )}
-          <Button variant="ghost" icon={MonitorPlay} onClick={onYoutube} disabled={status === 'parsing'}>
+          <Button {...chip} icon={MonitorPlay} onClick={onYoutube} disabled={status === 'parsing'}>
             YouTube link
           </Button>
-          <Button variant="ghost" icon={ClipboardType} onClick={onPaste} disabled={status === 'parsing'}>
+          <Button {...chip} icon={ClipboardType} onClick={onPaste} disabled={status === 'parsing'}>
             Paste text
           </Button>
         </div>
@@ -179,7 +199,9 @@ export default function Landing({
         </div>
       </section>
 
-      {recent.length > 0 && (
+      {home && feed}
+
+      {!home && recent.length > 0 && (
         <section aria-labelledby="recent-packs" className="-mt-8 sm:-mt-12">
           <div className="mb-4 flex items-center justify-between gap-4">
             <h2 id="recent-packs" className="text-sm font-semibold tracking-[0.08em] text-stone-500 uppercase">
@@ -208,8 +230,9 @@ export default function Landing({
         </section>
       )}
 
-      <InstallCard />
+      {!home && <InstallCard />}
 
+      {!home && (
       <section aria-labelledby="how-it-works">
         <h2 id="how-it-works" className="text-center text-sm font-semibold tracking-[0.08em] text-stone-500 uppercase">
           How it works
@@ -227,7 +250,9 @@ export default function Landing({
           ))}
         </ol>
       </section>
+      )}
 
+      {!home && (
       <section aria-labelledby="features" className="rounded-3xl bg-stone-900 px-6 py-12 text-white sm:px-12 sm:py-16">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold tracking-[0.08em] text-brand-300 uppercase">Everything in one place</p>
@@ -247,6 +272,7 @@ export default function Landing({
           ))}
         </div>
       </section>
+      )}
 
       <footer className="border-t border-stone-200 pt-8 text-center text-sm text-stone-500">
         <p>StudyPack · Built for students who’d rather understand than cram.</p>

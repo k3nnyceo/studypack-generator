@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-new-home',
+    title: 'A new home screen',
+    body: 'Signed in, home now opens on your packs and practice papers for your level, side by side. Swipe a row to see more, and tap the level to switch it.',
+  },
+  {
     id: '2026-12-practice-papers',
     title: 'Practice papers for your first-year courses',
     body: 'The past-paper bank now has practice papers for MTH, PHY, CHM, GST and more, with worked answers. They’re written by StudyPack, not real exams, so if you have a real paper, share it to the bank too.',

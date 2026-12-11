@@ -1,0 +1,235 @@
+import { ChevronDown, ChevronRight, Download, MessagesSquare, NotebookPen, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { DISCORD_URL, X_URL } from '../config.js'
+import { browseBank } from '../lib/paperBank.js'
+import { buildFlashcards } from '../lib/flashcards.js'
+import { courseCode, coverColors, withoutCode, defaultLevel, firstName, greeting, hide, levelsIn, papersAt, readHidden } from '../lib/homeFeed.js'
+import { WithInstall } from './InstallApp.jsx'
+
+// The top of the signed-in home screen: a greeting in Lagos time.
+export function HomeGreeting({ user, className = '' }) {
+  const name = firstName(user)
+  return (
+    <div className={className}>
+      <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">
+        {greeting()}
+        {name ? `, ${name}` : ''}
+      </h1>
+      <p className="mt-1 text-stone-500">What are we studying today?</p>
+    </div>
+  )
+}
+
+// Rows of things to open: the student's packs, practice papers for their
+// level, courses students are asking for, and small cards they can close.
+export default function HomeFeed({ entries, online, onOpenPack, onViewLibrary, onOpenPaper, onOpenBank }) {
+  const [bank, setBank] = useState(null) // { papers, wanted }
+  const [level, setLevel] = useState(null)
+  const [hidden, setHidden] = useState(readHidden)
+
+  useEffect(() => {
+    if (!online) return
+    let live = true
+    browseBank()
+      .then((data) => live && setBank(data))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [online])
+
+  const practice = useMemo(() => (bank?.papers ?? []).filter((p) => p.practice), [bank])
+  const levels = useMemo(() => levelsIn(practice), [practice])
+  const shownLevel = level ?? defaultLevel(entries, practice)
+  const papers = papersAt(practice, shownLevel)
+  const close = (id) => setHidden(hide(id))
+
+  return (
+    <div className="space-y-8">
+      {entries.length > 0 && (
+        <Shelf title="Continue studying" onSeeAll={onViewLibrary} seeAllLabel={entries.length > 6 ? `See all ${entries.length}` : 'Library'}>
+          {entries.slice(0, 10).map((entry) => (
+            <Tile
+              key={entry.id}
+              course={courseCode(entry.course, entry.topic, entry.title)}
+              title={withoutCode(entry.topic)}
+              meta={`${entry.guide.modules.length} module${entry.guide.modules.length === 1 ? '' : 's'} · ${buildFlashcards(entry.guide).length} cards`}
+              onOpen={() => onOpenPack(entry)}
+            />
+          ))}
+        </Shelf>
+      )}
+
+      {papers.length > 0 && (
+        <Shelf
+          title={
+            <>
+              Practice papers for{' '}
+              {levels.length > 1 ? (
+                <span className="relative inline-flex items-center">
+                  <select
+                    aria-label="Level"
+                    value={shownLevel}
+                    onChange={(e) => setLevel(Number(e.target.value))}
+                    className="cursor-pointer appearance-none border-b-2 border-brand-500 bg-transparent pr-5 font-extrabold text-brand-700 outline-none"
+                  >
+                    {levels.map((l) => (
+                      <option key={l} value={l}>
+                        {l} level
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-0 size-4 text-brand-600" aria-hidden />
+                </span>
+              ) : (
+                <span className="text-brand-700">{shownLevel} level</span>
+              )}
+            </>
+          }
+          onSeeAll={onOpenBank}
+          seeAllLabel="Paper bank"
+        >
+          {papers.map((p) => (
+            <Tile key={p.id} course={p.course} title="Practice questions" meta={`${p.count} question${p.count === 1 ? '' : 's'} · worked answers`} badge="Practice" onOpen={() => onOpenPaper(p.id)} />
+          ))}
+        </Shelf>
+      )}
+
+      {bank?.wanted?.length > 0 && (
+        <section aria-labelledby="home-wanted" className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <h2 id="home-wanted" className="text-lg font-extrabold tracking-tight text-stone-900">
+              Students are asking for
+            </h2>
+            <SeeAll onClick={onOpenBank} label="Paper bank" />
+          </div>
+          <p className="-mt-2 text-sm text-stone-500">Written one of these? Solve it and share it to the bank.</p>
+          <div className="flex flex-wrap gap-2">
+            {bank.wanted.slice(0, 6).map(({ course, count }) => (
+              <button
+                key={course}
+                type="button"
+                onClick={onOpenBank}
+                className="rounded-full bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-900 ring-1 ring-amber-200 transition hover:bg-amber-100"
+              >
+                {course} <span className="font-normal text-amber-700">· {count} asked</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <WithInstall>{(install) => <Actions install={install} hidden={hidden} onClose={close} />}</WithInstall>
+    </div>
+  )
+}
+
+// A titled row that scrolls sideways on a phone.
+function Shelf({ title, onSeeAll, seeAllLabel, children }) {
+  return (
+    <section className="space-y-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="text-lg font-extrabold tracking-tight text-stone-900">{title}</h2>
+        {onSeeAll && <SeeAll onClick={onSeeAll} label={seeAllLabel} />}
+      </div>
+      <ul className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:scroll-px-0 sm:px-0">
+        {children}
+      </ul>
+    </section>
+  )
+}
+
+function SeeAll({ onClick, label }) {
+  return (
+    <button type="button" onClick={onClick} className="inline-flex shrink-0 items-center gap-0.5 text-sm font-semibold text-brand-600 transition hover:text-brand-800">
+      {label}
+      <ChevronRight className="size-4" aria-hidden />
+    </button>
+  )
+}
+
+// A cover in the subject's colour with the course code, then the title.
+function Tile({ course, title, meta, badge, onOpen }) {
+  const [from, to] = coverColors(course || title)
+  return (
+    <li className="w-36 shrink-0 snap-start sm:w-40">
+      <button type="button" onClick={onOpen} className="group block w-full text-left">
+        <span
+          className="relative flex aspect-[10/11] flex-col justify-end overflow-hidden rounded-2xl p-3 text-white shadow-card transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-card-hover"
+          style={{ backgroundImage: `linear-gradient(150deg, ${from}, ${to})` }}
+        >
+          <span className="absolute -top-6 -right-6 size-24 rounded-full bg-white/10" aria-hidden />
+          <span className="absolute top-10 -right-3 size-12 rounded-full bg-white/10" aria-hidden />
+          {badge && (
+            <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 text-[11px] font-semibold backdrop-blur-sm">
+              <NotebookPen className="size-3" aria-hidden />
+              {badge}
+            </span>
+          )}
+          <span className="text-2xl leading-none font-extrabold tracking-tight">{course || 'Pack'}</span>
+        </span>
+        <span className="mt-2 line-clamp-2 block text-sm leading-snug font-semibold text-stone-900 group-hover:text-brand-700">{title}</span>
+        <span className="mt-0.5 block truncate text-xs text-stone-500">{meta}</span>
+      </button>
+    </li>
+  )
+}
+
+// Thin cards with a close button: install the app, follow on X, the Discord.
+function Actions({ install, hidden, onClose }) {
+  const items = [
+    install.mode !== 'installed' && install.mode !== 'none' && { id: 'install', icon: Download, label: 'Install the app', sub: 'Opens from your home screen, works offline', onClick: install.start },
+    { id: 'follow-x', icon: XLogo, label: 'Follow @studypackhq on X', sub: 'Study tips and new features first', href: X_URL },
+    DISCORD_URL && { id: 'discord', icon: MessagesSquare, label: 'Join the Discord', sub: 'Ask other students, get help fast', href: DISCORD_URL },
+  ].filter((a) => a && !hidden.includes(a.id))
+  if (!items.length) return install.help
+  return (
+    <section aria-label="More from StudyPack" className="space-y-2">
+      {items.map((a) => {
+        const inner = (
+          <>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+              <a.icon className="size-4.5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-stone-900">{a.label}</span>
+              <span className="block truncate text-xs text-stone-500">{a.sub}</span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-stone-400" aria-hidden />
+          </>
+        )
+        const row = 'flex min-w-0 flex-1 items-center gap-3 p-3 text-left'
+        return (
+          <div key={a.id} className="card flex items-center pr-1">
+            {a.href ? (
+              <a href={a.href} target="_blank" rel="noopener noreferrer" className={row}>
+                {inner}
+              </a>
+            ) : (
+              <button type="button" onClick={a.onClick} className={row}>
+                {inner}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onClose(a.id)}
+              aria-label={`Hide “${a.label}”`}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          </div>
+        )
+      })}
+      {install.help}
+    </section>
+  )
+}
+
+function XLogo(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  )
+}

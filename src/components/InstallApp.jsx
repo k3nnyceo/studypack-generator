@@ -81,6 +81,11 @@ export function InstallCard() {
   )
 }
 
+// Hands { mode, start, help } to `children`, for install rows elsewhere (the home feed).
+export function WithInstall({ children }) {
+  return children(useInstall())
+}
+
 // { mode, start, help }: `start` installs in one tap where the browser allows
 // it, else opens `help`, the steps for this phone.
 function useInstall() {

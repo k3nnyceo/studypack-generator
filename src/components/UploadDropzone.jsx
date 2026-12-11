@@ -1,4 +1,4 @@
-import { CloudUpload } from 'lucide-react'
+import { ChevronRight, CloudUpload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { clearPendingUpload, markPendingUpload } from '../lib/pendingUpload.js'
 
@@ -8,7 +8,8 @@ const FORMATS = [
   { label: 'Photos & scans', className: 'bg-sky-50 text-sky-700 ring-sky-200' },
 ]
 
-export default function UploadDropzone({ onFile, disabled }) {
+// `compact`: one slim row, for the signed-in home screen.
+export default function UploadDropzone({ onFile, disabled, compact = false }) {
   const inputRef = useRef(null)
   const [isDragging, setIsDragging] = useState(false)
 
@@ -54,10 +55,22 @@ export default function UploadDropzone({ onFile, disabled }) {
         setIsDragging(false)
         handleFiles(e.dataTransfer.files)
       }}
-      className={`group relative cursor-pointer overflow-hidden rounded-3xl bg-white p-2 shadow-elevated ring-1 transition duration-300 ${
+      className={`group relative cursor-pointer overflow-hidden bg-white shadow-elevated ring-1 transition duration-300 ${compact ? 'rounded-2xl' : 'rounded-3xl p-2'} ${
         isDragging ? 'scale-[1.01] ring-2 ring-brand-500' : 'ring-stone-200 hover:ring-brand-300'
       } ${disabled ? 'pointer-events-none opacity-60' : ''}`}
     >
+      {compact ? (
+        <div className={`flex items-center gap-3 p-3 ${isDragging ? 'bg-brand-50' : ''}`}>
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-brand">
+            <CloudUpload className="size-5" strokeWidth={2.25} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-stone-900">{isDragging ? 'Drop to upload' : 'New study pack'}</span>
+            <span className="block truncate text-sm text-stone-500">Upload notes: PDF, slides or photos</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-stone-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600" aria-hidden />
+        </div>
+      ) : (
       <div
         className={`flex flex-col items-center justify-center rounded-[1.25rem] border-2 border-dashed px-6 py-12 text-center transition duration-300 sm:py-14 ${
           isDragging
@@ -87,6 +100,7 @@ export default function UploadDropzone({ onFile, disabled }) {
           ))}
         </div>
       </div>
+      )}
       <input
         ref={inputRef}
         type="file"
