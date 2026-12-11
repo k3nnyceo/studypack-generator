@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { paperKey, readChecked, readLast, rememberPack, rememberPaper, resumeItem, saveChecked } from './resume.js'
+
+const store = () => {
+  const data = new Map()
+  return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) }
+}
+
+test('a bank paper and a saved copy of it share one progress key', () => {
+  assert.equal(paperKey({ id: 'p1', fromBank: true }), 'bank:p1')
+  assert.equal(paperKey({ id: 'local-9', bankId: 'p1' }), 'bank:p1')
+  assert.equal(paperKey({ id: 'local-9' }), 'own:local-9')
+})
+
+test('the last pack comes back with the screen it was on', () => {
+  const s = store()
+  assert.equal(readLast(s), null)
+  rememberPack('e1', 'flashcards', s)
+  const entry = { id: 'e1' }
+  assert.deepEqual(resumeItem(readLast(s), { entries: [entry], storage: s }), { kind: 'pack', entry, view: 'flashcards', where: 'Flashcards' })
+  // Not a pack screen: ignored. A deleted pack: nothing to show.
+  rememberPack('e1', 'library', s)
+  assert.equal(readLast(s).view, 'flashcards')
+  assert.equal(resumeItem(readLast(s), { entries: [], storage: s }), null)
+})
+
+test('a paper shows how far the student got, and goes once every answer is checked', () => {
+  const s = store()
+  rememberPaper({ key: 'bank:p1', title: 'MTH 101 practice questions', course: 'MTH 101', total: 3, practice: true }, s)
+  assert.deepEqual(resumeItem(readLast(s), { storage: s }), { kind: 'paper', source: 'bank', id: 'p1', title: 'MTH 101 practice questions', course: 'MTH 101', practice: true, total: 3, done: 0 })
+  saveChecked('bank:p1', new Set([2, 0]), s)
+  assert.deepEqual([...readChecked('bank:p1', s)], [0, 2])
+  assert.equal(resumeItem(readLast(s), { storage: s }).done, 2)
+  saveChecked('bank:p1', new Set([0, 1, 2]), s)
+  assert.equal(resumeItem(readLast(s), { storage: s }), null)
+})
+
+test("a deleted paper of the student's own isn't offered", () => {
+  const s = store()
+  rememberPaper({ key: 'own:x1', title: 'EEE 207 test', course: 'EEE 207', total: 5 }, s)
+  assert.equal(resumeItem(readLast(s), { ownPapers: [], storage: s }), null)
+  assert.equal(resumeItem(readLast(s), { ownPapers: [{ id: 'x1' }], storage: s }).id, 'x1')
+})
+
+test('progress is kept for the 30 most recent papers', () => {
+  const s = store()
+  for (let i = 0; i < 32; i++) saveChecked(`bank:p${i}`, new Set([0]), s, 1000 + i)
+  assert.equal(readChecked('bank:p0', s).size, 0)
+  assert.equal(readChecked('bank:p1', s).size, 0)
+  assert.equal(readChecked('bank:p2', s).size, 1)
+  assert.equal(readChecked('bank:p31', s).size, 1)
+})
+
+test('broken storage is ignored', () => {
+  const s = store()
+  s.setItem('studypack.resume.v1', '{oops')
+  s.setItem('studypack.paper-progress.v1', '[1,2]')
+  assert.equal(readLast(s), null)
+  assert.equal(readChecked('bank:p1', s).size, 0)
+})

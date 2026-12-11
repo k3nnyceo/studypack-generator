@@ -1,6 +1,7 @@
 import { ArrowLeft, BookMarked, Building2, Camera, CheckCircle2, FileQuestion, Lightbulb, Loader2, NotebookPen, Play, RotateCcw, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { courseCode, coverColors } from '../lib/homeFeed.js'
+import { paperKey, readChecked, rememberPaper, saveChecked } from '../lib/resume.js'
 import { formatResetTime } from '../lib/billing.js'
 import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, solveQuestion, updateSolved, waitForSolve } from '../lib/pastQuestions.js'
 import { fetchPaper } from '../lib/paperBank.js'
@@ -93,10 +94,17 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
     }
   }
   const openBankRef = useRef(openBank)
+  const openOwnRef = useRef((id) => {
+    setBank(null)
+    setOpenId(id)
+    window.scrollTo({ top: 0 })
+  })
   const openedRef = useRef(onPaperOpened)
   useEffect(() => {
     if (!paperId) return
-    openBankRef.current(paperId)
+    // 'own:<id>' is one of the student's own papers (from "Pick up where you left off").
+    if (paperId.startsWith('own:')) openOwnRef.current(paperId.slice(4))
+    else openBankRef.current(paperId)
     openedRef.current?.()
   }, [paperId])
 
@@ -122,7 +130,9 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
     const mine = papers.find((p) => p.bankId === bank.paper.id)
     return (
       <Solved
+        key={bank.paper.id}
         paper={bank.paper}
+        progressKey={paperKey({ id: bank.paper.id, fromBank: true })}
         entries={entries}
         onOpenPack={onOpenPack}
         onBack={() => setBank(null)}
@@ -145,7 +155,9 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
   if (open) {
     return (
       <Solved
+        key={open.id}
         paper={open}
+        progressKey={paperKey(open)}
         entries={entries}
         onOpenPack={onOpenPack}
         onBack={() => setOpenId(null)}
@@ -333,8 +345,14 @@ function Working({ status, onCancel }) {
 // A solved paper: the student's own (onDelete, and `footer` to share it), or
 // one from the bank (`bar`: Save, Share and Report). One big button takes the
 // student to the next question they haven't checked yet.
-function Solved({ paper, entries, onOpenPack, onBack, onDelete, bar, footer }) {
-  const [shown, setShown] = useState(() => new Set())
+// Answers checked are kept on this device under `progressKey`, and this paper
+// becomes the home screen's "Pick up where you left off".
+function Solved({ paper, progressKey, entries, onOpenPack, onBack, onDelete, bar, footer }) {
+  const [shown, setShown] = useState(() => readChecked(progressKey))
+  useEffect(() => {
+    rememberPaper({ key: progressKey, title: paper.title, course: paper.course, total: paper.questions.length, practice: paper.practice })
+  }, [progressKey, paper])
+  useEffect(() => saveChecked(progressKey, shown), [progressKey, shown])
   const total = paper.questions.length
   const done = shown.size
   const next = paper.questions.findIndex((_, i) => !shown.has(i))

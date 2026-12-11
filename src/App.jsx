@@ -23,7 +23,7 @@ import Today, { TodayStrip } from './components/Today.jsx'
 import BottomNav from './components/BottomNav.jsx'
 import WhatsNew from './components/WhatsNew.jsx'
 import GettingStarted from './components/GettingStarted.jsx'
-import HomeFeed, { HomeGreeting } from './components/HomeFeed.jsx'
+import HomeFeed, { HomeGreeting, HomePickUp } from './components/HomeFeed.jsx'
 import { checklist, readStart, saveStart } from './lib/gettingStarted.js'
 import Reminders from './components/Reminders.jsx'
 import WeeklyEmail from './components/WeeklyEmail.jsx'
@@ -62,6 +62,7 @@ import { loadSource, restoreSource, saveSource, sourceFromResult, takeSource } f
 import { splitIntoParts } from './lib/splitNotes.js'
 import { prepareDiagramPages, useDiagramPages } from './lib/useDiagramPages.js'
 import { useOnline } from './lib/useOnline.js'
+import { rememberPack } from './lib/resume.js'
 import { MessageCircleQuestion, WifiOff } from 'lucide-react'
 
 // The source viewer (pdf.js, KaTeX, JSZip) loads the first time it's opened.
@@ -131,6 +132,8 @@ export default function App() {
   const [classLink, setClassLink] = useState(linkedClass) // likewise
   const forgetClassLink = useCallback(() => setClassLink(null), [])
   const [activeEntryId, setActiveEntryId] = useState(null) // library entry currently open
+  // The home screen's "Pick up where you left off": the pack and screen last open.
+  useEffect(() => rememberPack(activeEntryId, view), [activeEntryId, view])
   const auth = useAuth()
   const library = useLibrary(auth.user, { onSessionExpired: auth.expire })
   // XP, streak, exams, flashcard memory and quiz answers follow the account
@@ -826,6 +829,17 @@ export default function App() {
           {/* "New in StudyPack", for students who've been here before. */}
           {/* "Get started" for new students; "New in StudyPack" for students who've been here before. */}
           {view === 'home' && auth.user && <HomeGreeting user={auth.user} className="mb-6" />}
+          {view === 'home' && auth.user && (
+            <HomePickUp
+              entries={library.entries}
+              onOpenPack={openFromLibrary}
+              onOpenPaper={(id) => {
+                setPaperLink(id)
+                navigate('solve')
+              }}
+              className="mb-6"
+            />
+          )}
           {view === 'home' && auth.user && (
             <GettingStarted
               signedIn

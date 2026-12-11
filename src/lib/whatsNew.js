@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-pick-up',
+    title: 'Pick up where you left off',
+    body: 'Home now starts with the last pack or paper you had open. One tap takes you back, and papers remember which answers you’ve already checked.',
+  },
+  {
     id: '2026-12-paper-page',
     title: 'Papers are easier to work through',
     body: 'Open a paper and tap Start practising: it takes you to the next question you haven’t checked, and a bar shows how far you’ve got. Save, Share and Report sit just under it.',

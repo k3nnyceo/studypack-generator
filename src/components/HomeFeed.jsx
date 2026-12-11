@@ -1,9 +1,11 @@
-import { Check, ChevronDown, ChevronRight, Download, MessagesSquare, NotebookPen, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Download, MessagesSquare, NotebookPen, Play, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { DISCORD_URL, X_URL } from '../config.js'
 import { browseBank } from '../lib/paperBank.js'
 import { buildFlashcards } from '../lib/flashcards.js'
 import { courseCode, coverColors, withoutCode, defaultLevel, firstName, greeting, hide, levelsIn, papersAt, readHidden } from '../lib/homeFeed.js'
+import { readSolved } from '../lib/pastQuestions.js'
+import { readLast, resumeItem } from '../lib/resume.js'
 import { WithInstall } from './InstallApp.jsx'
 
 // The top of the signed-in home screen: a greeting in Lagos time.
@@ -107,6 +109,50 @@ export default function HomeFeed({ entries, online, onOpenPack, onViewLibrary, o
 
       <WithInstall>{(install) => <Actions install={install} hidden={hidden} onClose={close} />}</WithInstall>
     </div>
+  )
+}
+
+// The last pack or paper the student had open, one tap from where they stopped.
+// Shown just under the greeting.
+export function HomePickUp({ entries, onOpenPack, onOpenPaper, className = '' }) {
+  const [item] = useState(() => resumeItem(readLast(), { entries, ownPapers: readSolved() }))
+  if (!item) return null
+  const pack = item.kind === 'pack'
+  const course = pack ? courseCode(item.entry.course, item.entry.topic, item.entry.title) : courseCode(item.course, item.title)
+  const bare = pack ? withoutCode(item.entry.topic) : String(item.title ?? '').replace(/^\s*[A-Z]{2,4}\s?\d{3}\s+/i, '')
+  const title = bare ? bare[0].toUpperCase() + bare.slice(1) : pack ? item.entry.title : item.title
+  const [from, to] = coverColors(pack ? item.entry.course || item.entry.topic || '' : item.course || item.title || '')
+  const detail = pack ? item.where : item.done ? `${item.done} of ${item.total} ${item.practice ? 'answers' : 'solutions'} checked` : `${item.total} questions · not started`
+  const open = () => (pack ? onOpenPack(item.entry, item.view) : onOpenPaper(item.source === 'own' ? `own:${item.id}` : item.id))
+
+  return (
+    <section aria-labelledby="home-pickup" className={className}>
+      <h2 id="home-pickup" className="mb-3 text-lg font-bold tracking-tight text-stone-900">
+        Pick up where you left off
+      </h2>
+      <button type="button" onClick={open} className="card group flex w-full items-center gap-3 p-3 text-left transition hover:ring-brand-300">
+        <span
+          className="flex size-16 shrink-0 items-end overflow-hidden rounded-xl p-2 text-sm leading-none font-extrabold text-white"
+          style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
+          aria-hidden
+        >
+          {course || (pack ? 'Pack' : 'Paper')}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-bold text-stone-900">{title}</span>
+          <span className="mt-0.5 block truncate text-sm text-stone-500">{detail}</span>
+          {!pack && item.total > 0 && (
+            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-stone-100">
+              <span className="block h-full rounded-full bg-brand-500" style={{ width: `${(item.done / item.total) * 100}%` }} />
+            </span>
+          )}
+        </span>
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white shadow-sm transition group-hover:bg-brand-700">
+          <Play className="size-5 translate-x-px" fill="currentColor" aria-hidden />
+          <span className="sr-only">Continue</span>
+        </span>
+      </button>
+    </section>
   )
 }
 
