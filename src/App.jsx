@@ -22,6 +22,8 @@ import Toast from './components/Toast.jsx'
 import Today, { TodayStrip } from './components/Today.jsx'
 import BottomNav from './components/BottomNav.jsx'
 import WhatsNew from './components/WhatsNew.jsx'
+import GettingStarted from './components/GettingStarted.jsx'
+import { checklist, readStart, saveStart } from './lib/gettingStarted.js'
 import Reminders from './components/Reminders.jsx'
 import WeeklyEmail from './components/WeeklyEmail.jsx'
 import { useDueCards } from './lib/dueCards.js'
@@ -145,6 +147,12 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const dismissToast = useCallback(() => setToast(null), [])
   const notify = (message, extra = {}) => setToast({ id: Date.now(), message, ...extra })
+
+  // The "Get started" list ticks off past questions once they've been opened.
+  useEffect(() => {
+    const started = view === 'solve' && readStart()
+    if (started && !started.solve) saveStart({ ...started, solve: true })
+  }, [view])
 
   useEffect(() => {
     if (auth.error) setToast({ id: Date.now(), message: auth.error, tone: 'error' })
@@ -808,7 +816,26 @@ export default function App() {
       <main className={`mx-auto px-4 pb-24 sm:px-6 ${view === 'home' ? 'max-w-5xl pt-12 sm:pt-20' : 'max-w-5xl pt-8 sm:pt-10'}`}>
         <div key={view} className="animate-page-in">
           {/* "New in StudyPack", for students who've been here before. */}
-          {view === 'home' && (auth.user || library.entries.length > 0) && <WhatsNew view={view} onNavigate={navigate} className="mb-6" />}
+          {/* "Get started" for new students; "New in StudyPack" for students who've been here before. */}
+          {view === 'home' && auth.user && (
+            <GettingStarted
+              signedIn
+              packs={library.entries.length}
+              xp={focus.xp}
+              onNavigate={navigate}
+              onUpload={() => {
+                const drop = document.querySelector('[aria-label^="Upload lecture notes"]')
+                drop?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                drop?.focus({ preventScroll: true })
+              }}
+              className="mb-6"
+            />
+          )}
+          {view === 'home' &&
+            (auth.user || library.entries.length > 0) &&
+            !checklist(readStart(), { signedIn: Boolean(auth.user), packs: library.entries.length, xp: focus.xp }).show && (
+              <WhatsNew view={view} onNavigate={navigate} className="mb-6" />
+            )}
 
           {view === 'home' && (focus.xp > 0 || focus.timer || library.entries.length > 0) && (
             <TodayStrip focus={focus} streak={streak} onOpen={() => navigate('today')} nextExam={exams[0]} />

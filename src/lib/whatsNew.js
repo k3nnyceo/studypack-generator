@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-get-started',
+    title: 'Bring your coursemates: we’ll show them around',
+    body: 'New students now get a short “Get started” list: make a pack, study for a few minutes, solve a past paper and join your class. About five minutes, and they’re set for the semester.',
+  },
+  {
     id: '2026-12-ask-paper-email',
     title: 'Can’t find your past paper? Ask for it',
     body: 'Search your course code in the past-paper bank. If nobody has shared it yet, tap “Ask for this paper”. Signed in? We’ll email you the moment a student shares it.',
