@@ -15,6 +15,10 @@
 //   GET  ?bank=1&admin=1             reported and hidden papers, and the most-asked
 //                                    courses (admins)
 //   POST ?bank=1&hide=<id> / &show=<id>    hide or bring back a paper (admins)
+//   POST ?bank=1&practice=1 { paper }      add a practice paper (admins): questions StudyPack
+//                                    wrote from course material, labelled as practice, not
+//                                    a real exam. No university or session, no arrival emails,
+//                                    and a course with only practice papers can still be asked for.
 //
 // Browsing needs no account, so a shared link works for anyone. Only the
 // questions and Neo's working are shared, never the pages or photos, and the
@@ -61,6 +65,7 @@ const MAX_TEXT = 6000
 const MAX_STEPS = 30
 const ID = /^[a-z0-9]{6,24}$/
 const DAY = 24 * 60 * 60
+export const PRACTICE_BY = 'StudyPack'
 export const REPORT_REASONS = ['wrong', 'unreadable', 'not-a-paper', 'personal']
 
 function clientIp(req) {
@@ -84,10 +89,10 @@ const clean = (value, max) =>
     : ''
 
 // A shared paper from what the student sent, or an error message.
-export function validatePaper(input) {
+export function validatePaper(input, { practice = false } = {}) {
   if (!input || typeof input !== 'object') return { error: 'Missing paper.' }
   const course = cleanCourse(clean(input.course, 80))
-  const university = clean(input.university, 80).replace(/\s+/g, ' ')
+  const university = practice ? PRACTICE_BY : clean(input.university, 80).replace(/\s+/g, ' ')
   if (course.length < 3) return { error: 'Add the course code, e.g. EEE 207.' }
   if (university.length < 2) return { error: 'Add the university.' }
   const raw = Array.isArray(input.questions) ? input.questions.slice(0, MAX_QUESTIONS) : []
@@ -105,11 +110,12 @@ export function validatePaper(input) {
   if (!questions.length) return { error: 'This paper has no solved questions to share.' }
   return {
     paper: {
-      title: clean(input.title, 140) || `${course} past questions`,
+      title: clean(input.title, 140) || `${course} ${practice ? 'practice questions' : 'past questions'}`,
       course,
       university,
-      year: cleanYear(input.year),
+      year: practice ? '' : cleanYear(input.year),
       questions,
+      ...(practice && { practice: true }),
     },
   }
 }
@@ -131,10 +137,21 @@ const summaryOf = (paper) => ({
   at: paper.at,
   reports: paper.reports ?? 0,
   hidden: Boolean(paper.hidden),
+  ...(paper.practice && { practice: true }),
 })
 
 // What students see of a summary (no moderation fields).
-const publicSummary = (s) => ({ id: s.id, title: s.title, course: s.course, university: s.university, year: s.year, count: s.count, topics: s.topics, at: s.at })
+const publicSummary = (s) => ({
+  id: s.id,
+  title: s.title,
+  course: s.course,
+  university: s.university,
+  year: s.year,
+  count: s.count,
+  topics: s.topics,
+  at: s.at,
+  ...(s.practice && { practice: true }),
+})
 
 const byNewest = (a, b) => b.at - a.at
 const sameUni = (a, b) => a.toLowerCase().replace(/[^a-z]/g, '') === b.toLowerCase().replace(/[^a-z]/g, '')
@@ -143,11 +160,17 @@ export async function listPapers(store, { course, university } = {}) {
   const all = Object.values(await store.hgetall(INDEX)).filter((s) => s && !s.hidden)
   if (!course) {
     const counts = new Map()
-    for (const s of all) counts.set(s.course, (counts.get(s.course) ?? 0) + 1)
-    const courses = [...counts].map(([c, count]) => ({ course: c, count })).sort((a, b) => b.count - a.count || a.course.localeCompare(b.course))
-    const universities = [...new Set(all.map((s) => s.university))].sort()
+    const real = new Map() // past papers only, not practice
+    for (const s of all) {
+      counts.set(s.course, (counts.get(s.course) ?? 0) + 1)
+      if (!s.practice) real.set(s.course, (real.get(s.course) ?? 0) + 1)
+    }
+    const courses = [...counts]
+      .map(([c, count]) => ({ course: c, count, real: real.get(c) ?? 0 }))
+      .sort((a, b) => b.real - a.real || b.count - a.count || a.course.localeCompare(b.course))
+    const universities = [...new Set(all.filter((s) => !s.practice).map((s) => s.university))].sort()
     const wanted = Object.values(await store.hgetall(ASKS))
-      .filter((a) => a && !counts.has(a.course))
+      .filter((a) => a && !real.has(a.course))
       .sort((a, b) => b.count - a.count || b.last - a.last)
       .slice(0, WANTED_LIMIT)
       .map((a) => ({ course: a.course, count: a.count }))
@@ -156,8 +179,8 @@ export async function listPapers(store, { course, university } = {}) {
   const wanted = cleanCourse(course)
   const papers = all
     .filter((s) => s.course === wanted || s.course.replace(' ', '') === wanted.replace(' ', ''))
-    .filter((s) => !university || sameUni(s.university, university))
-    .sort((a, b) => (b.year || '').localeCompare(a.year || '') || byNewest(a, b))
+    .filter((s) => !university || s.practice || sameUni(s.university, university))
+    .sort((a, b) => Boolean(a.practice) - Boolean(b.practice) || (b.year || '').localeCompare(a.year || '') || byNewest(a, b))
   const ask = await store.hget(ASKS, wanted)
   return { papers: papers.map(publicSummary), asked: ask?.count ?? 0 }
 }
@@ -165,17 +188,27 @@ export async function listPapers(store, { course, university } = {}) {
 export async function getPaper(store, id) {
   const paper = await store.getJson(paperKey(id))
   if (!paper || paper.hidden) return null
-  return { id: paper.id, title: paper.title, course: paper.course, university: paper.university, year: paper.year, at: paper.at, questions: paper.questions }
+  return {
+    id: paper.id,
+    title: paper.title,
+    course: paper.course,
+    university: paper.university,
+    year: paper.year,
+    at: paper.at,
+    questions: paper.questions,
+    ...(paper.practice && { practice: true }),
+  }
 }
 
-export async function sharePaper(store, user, input, now = Date.now()) {
-  const { paper, error } = validatePaper(input)
+// `practice` is for admins only (handleBank checks): no daily limit.
+export async function sharePaper(store, user, input, now = Date.now(), { practice = false } = {}) {
+  const { paper, error } = validatePaper(input, { practice })
   if (error) return { status: 400, error }
   const print = fingerprint(paper)
   const existing = await store.getJson(printKey(print))
   if (existing && (await store.getJson(paperKey(existing)))) return { status: 200, id: existing, existing: true }
   const day = new Date(now).toISOString().slice(0, 10)
-  const shared = await store.add(sharesKey(user.id, day), 1, DAY)
+  const shared = practice ? 0 : await store.add(sharesKey(user.id, day), 1, DAY)
   if (shared > SHARES_PER_DAY) return { status: 429, error: `You can share up to ${SHARES_PER_DAY} papers a day. Try again tomorrow.` }
   const id = randomBytes(6).toString('hex')
   const full = { ...paper, id, at: now, by: user.id, print, reports: 0, hidden: false }
@@ -266,7 +299,7 @@ export async function notifyWaiting(store, paper, { send, siteUrl }) {
 export async function mostAsked(store, limit = 30) {
   const [asks, index] = await Promise.all([store.hgetall(ASKS), store.hgetall(INDEX)])
   const have = new Map()
-  for (const s of Object.values(index)) if (s && !s.hidden) have.set(s.course, (have.get(s.course) ?? 0) + 1)
+  for (const s of Object.values(index)) if (s && !s.hidden && !s.practice) have.set(s.course, (have.get(s.course) ?? 0) + 1)
   return Object.values(asks)
     .filter(Boolean)
     .sort((a, b) => b.count - a.count || b.last - a.last)
@@ -345,6 +378,10 @@ export async function handleBank(req, res, params, body, { store, getUser, env =
     else if (params.has('hide') || params.has('show')) {
       if (!isAdmin(user, env)) return sendJson(res, 403, { error: 'Only StudyPack’s admins can do this.' })
       result = await setHidden(store, target, params.has('hide'))
+    } else if (params.has('practice')) {
+      if (!isAdmin(user, env)) return sendJson(res, 403, { error: 'Only StudyPack’s admins can add practice papers.' })
+      result = await sharePaper(store, user, body?.paper, Date.now(), { practice: true })
+      delete result.paper
     } else {
       result = await sharePaper(store, user, body?.paper)
       if (result.paper) {

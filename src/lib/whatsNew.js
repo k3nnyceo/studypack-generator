@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-practice-papers',
+    title: 'Practice papers for your first-year courses',
+    body: 'The past-paper bank now has practice papers for MTH, PHY, CHM, GST and more, with worked answers. They’re written by StudyPack, not real exams, so if you have a real paper, share it to the bank too.',
+    cta: { label: 'Open the bank', view: 'solve' },
+  },
+  {
     id: '2026-12-get-started',
     title: 'Bring your coursemates: we’ll show them around',
     body: 'New students now get a short “Get started” list: make a pack, study for a few minutes, solve a past paper and join your class. About five minutes, and they’re set for the semester.',

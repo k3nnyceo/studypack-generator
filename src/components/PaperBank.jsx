@@ -1,4 +1,4 @@
-import { BellRing, Building2, Check, Flag, Library, Loader2, Search, Share2, Users } from 'lucide-react'
+import { BellRing, Building2, Check, Flag, Library, Loader2, NotebookPen, Search, Share2, Users } from 'lucide-react'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { askedBefore, askedCourses, askForPaper, browseBank, cleanCourse, cleanYear, findPapers, forgetAsked, paperUrl, rememberAsked, rememberUniversity, REPORT_REASONS, reportPaper, savedUniversity, sharePaper, UNIVERSITIES } from '../lib/paperBank.js'
 import ShareMenu from './ShareMenu.jsx'
@@ -48,7 +48,7 @@ export function BankSearch({ online, signedIn, onOpen }) {
   // Courses this student asked for that now have papers.
   const [askedList, setAskedList] = useState(askedCourses)
   const arrived = useMemo(() => {
-    const have = new Set((overview?.courses ?? []).map((c) => c.course))
+    const have = new Set((overview?.courses ?? []).filter((c) => c.real ?? c.count).map((c) => c.course))
     return askedList.filter((c) => have.has(c))
   }, [overview, askedList])
   const universities = overview?.universities ?? []
@@ -60,7 +60,7 @@ export function BankSearch({ online, signedIn, onOpen }) {
           <Library className="size-5 text-brand-600" aria-hidden />
           Past-paper bank
         </h2>
-        <p className="mt-1 text-sm text-stone-600">Papers other students have solved with Neo and shared. Search your course code.</p>
+        <p className="mt-1 text-sm text-stone-600">Past papers students have solved with Neo and shared, plus practice papers for first-year courses. Search your course code.</p>
       </div>
       <form
         className="card flex flex-col gap-2 p-3 sm:flex-row"
@@ -149,16 +149,14 @@ export function BankSearch({ online, signedIn, onOpen }) {
       {found && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-stone-700" role="status">
-            {found.papers.length
-              ? `${found.papers.length} paper${found.papers.length === 1 ? '' : 's'} for ${found.course}${university ? ` at ${university}` : ''}`
-              : `No papers for ${found.course}${university ? ` at ${university}` : ''} yet.`}
+            {foundLine(found, university)}
           </p>
           <Button size="sm" variant="ghost" onClick={() => setFound(null)}>
             Show newest
           </Button>
         </div>
       )}
-      {found && !found.papers.length && <AskForPaper key={found.course} course={found.course} university={university} asked={found.asked} online={online} signedIn={signedIn} />}
+      {found && !found.papers.some((p) => !p.practice) && <AskForPaper key={found.course} course={found.course} university={university} asked={found.asked} online={online} signedIn={signedIn} />}
       {!found && overview?.wanted?.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">Students are asking for</p>
@@ -189,16 +187,25 @@ export function BankSearch({ online, signedIn, onOpen }) {
           {papers.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => onOpen(p.id)} className="card flex w-full items-center gap-4 p-4 text-left transition hover:shadow-card-hover">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                  <Users className="size-5" strokeWidth={2.25} aria-hidden />
-                </span>
+                {p.practice ? (
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                    <NotebookPen className="size-5" strokeWidth={2.25} aria-hidden />
+                  </span>
+                ) : (
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                    <Users className="size-5" strokeWidth={2.25} aria-hidden />
+                  </span>
+                )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-stone-900">
                     {p.course}
                     {p.year && <span className="font-normal text-stone-500"> · {p.year}</span>}
                   </span>
                   <span className="block truncate text-sm text-stone-500">
-                    {[p.university, `${p.count} question${p.count === 1 ? '' : 's'}`, `shared ${sharedDate.format(p.at)}`].join(' · ')}
+                    {(p.practice
+                      ? ['Practice paper by StudyPack', `${p.count} question${p.count === 1 ? '' : 's'}`]
+                      : [p.university, `${p.count} question${p.count === 1 ? '' : 's'}`, `shared ${sharedDate.format(p.at)}`]
+                    ).join(' · ')}
                   </span>
                 </span>
               </button>
@@ -208,6 +215,17 @@ export function BankSearch({ online, signedIn, onOpen }) {
       )}
     </section>
   )
+}
+
+// "2 past papers for EEE 207", "No past papers for EEE 207 yet, 1 practice paper"...
+function foundLine({ course, papers }, university) {
+  const where = university ? ` at ${university}` : ''
+  const practice = papers.filter((p) => p.practice).length
+  const real = papers.length - practice
+  const extra = practice ? ` · ${practice} practice paper${practice === 1 ? '' : 's'}` : ''
+  if (!papers.length) return `No papers for ${course}${where} yet.`
+  if (!real) return `No past papers for ${course}${where} yet${extra}`
+  return `${real} past paper${real === 1 ? '' : 's'} for ${course}${where}${extra}`
 }
 
 // No papers for a course yet: ask for it (no account needed), or be the
@@ -417,19 +435,29 @@ export function BankPaperBar({ paper, saved, signedIn, onSave }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
-        <Badge tone="brand">
-          <Building2 className="mr-1 inline size-3.5" aria-hidden />
-          {paper.university}
-        </Badge>
-        {paper.year && <Badge>{paper.year} session</Badge>}
-        <span>Shared by a student · solved by Neo</span>
-      </div>
+      {paper.practice ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
+          <Badge tone="brand">
+            <NotebookPen className="mr-1 inline size-3.5" aria-hidden />
+            Practice paper
+          </Badge>
+          <span>Written by StudyPack from course material. Not a real exam paper.</span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
+          <Badge tone="brand">
+            <Building2 className="mr-1 inline size-3.5" aria-hidden />
+            {paper.university}
+          </Badge>
+          {paper.year && <Badge>{paper.year} session</Badge>}
+          <span>Shared by a student · solved by Neo</span>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant={saved ? 'soft' : 'primary'} onClick={onSave} disabled={saved}>
           {saved ? 'Saved to your papers' : 'Save to my papers'}
         </Button>
-        <ShareMenu size="sm" url={url} text={`${paper.course} past questions, solved step by step on StudyPack`} />
+        <ShareMenu size="sm" url={url} text={`${paper.course} ${paper.practice ? 'practice questions, with worked answers' : 'past questions, solved step by step'} on StudyPack`} />
         {reported ? (
           <span className="text-sm text-stone-500">Thanks, we’ll check it.</span>
         ) : (

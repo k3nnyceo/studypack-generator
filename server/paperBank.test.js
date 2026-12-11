@@ -52,7 +52,7 @@ test('a shared paper is found by course and opened by anyone', async () => {
   assert.equal(shared.data.existing, false)
 
   const all = await call(store, 'GET', '', { user: null })
-  assert.deepEqual(all.data.courses, [{ course: 'EEE 207', count: 1 }])
+  assert.deepEqual(all.data.courses, [{ course: 'EEE 207', count: 1, real: 1 }])
   assert.equal(all.data.papers[0].count, 2)
   assert.equal(all.data.papers[0].hidden, undefined)
 
@@ -190,4 +190,46 @@ test('students who asked while signed in get one email when the paper is shared'
   // Only once: another paper for the course sends nothing more.
   await req('POST', '', { id: 'u2', email: 'b@example.com' }, { paper: paper({ year: '2021/2022', questions: [{ question: 'Define drift.', answer: 'Slow change.' }] }) })
   assert.equal(sent.length, 1)
+})
+
+test('admins add practice papers: labelled, no university, no emails, and the course can still be asked for', async () => {
+  const store = memoryStore()
+  const sent = []
+  const req = (method, query, user, body) => {
+    let status
+    let data
+    const res = { writeHead: (s) => (status = s), setHeader() {}, end: (t) => (data = JSON.parse(t)) }
+    return handleLibraryRequest({ method, url: `/api/library?bank=1${query}`, headers: {} }, res, body, {
+      bankStore: store,
+      getUser: async () => user,
+      env,
+      send: { email: async (m) => sent.push(m) },
+    }).then(() => ({ status, data }))
+  }
+  const admin = { id: 'boss', email: 'boss@example.com' }
+  const ada = { id: 'ada', email: 'ada@example.com', name: 'Ada' }
+  await req('POST', '&ask=1', ada, { course: 'EEE 207' })
+
+  assert.equal((await req('POST', '&practice=1', ada, { paper: paper() })).status, 403)
+  const added = await req('POST', '&practice=1', admin, { paper: paper({ university: '', year: '2022/2023', title: '' }) })
+  assert.equal(added.status, 200)
+  assert.equal(sent.length, 0)
+
+  const one = (await req('GET', `&id=${added.data.id}`, null)).data.paper
+  assert.equal(one.practice, true)
+  assert.equal(one.university, 'StudyPack')
+  assert.equal(one.year, '')
+  assert.equal(one.title, 'EEE 207 practice questions')
+
+  const all = (await req('GET', '', null)).data
+  assert.deepEqual(all.courses, [{ course: 'EEE 207', count: 1, real: 0 }])
+  assert.deepEqual(all.universities, [])
+  assert.deepEqual(all.wanted, [{ course: 'EEE 207', count: 1 }])
+
+  // A university filter still shows practice papers, after real ones.
+  await req('POST', '', { id: 'u1', email: 'a@example.com' }, { paper: paper() })
+  assert.equal(sent.length, 1)
+  const found = (await req('GET', '&course=EEE 207&university=University of Lagos', null)).data.papers
+  assert.deepEqual(found.map((p) => Boolean(p.practice)), [false, true])
+  assert.deepEqual((await req('GET', '', null)).data.wanted, [])
 })

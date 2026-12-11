@@ -131,8 +131,8 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
             saved={Boolean(mine)}
             signedIn={signedIn}
             onSave={() => {
-              const { id, title, course, university, year, questions } = bank.paper
-              setPapers(saveSolved({ title, course, university, year, questions, bankId: id, fileName: '' }))
+              const { id, title, course, university, year, questions, practice } = bank.paper
+              setPapers(saveSolved({ title, course, university, year, questions, bankId: id, fileName: '', ...(practice && { practice: true }) }))
             }}
           />
         }
@@ -352,10 +352,12 @@ function Solved({ paper, entries, onOpenPack, onBack, onDelete, bar, footer }) {
         )}
       </div>
       <div>
-        <Eyebrow>{paper.course || 'Past questions'}</Eyebrow>
+        <Eyebrow>{paper.course || (paper.practice ? 'Practice questions' : 'Past questions')}</Eyebrow>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">{paper.title}</h1>
         <p className="mt-1 text-sm text-stone-500">
-          {paper.single
+          {paper.practice
+            ? `${paper.questions.length} practice question${paper.questions.length === 1 ? '' : 's'} with worked answers, written by StudyPack. Try each one first, then check the working.`
+            : paper.single
             ? 'Solved by Neo. Try it yourself first, then check the working.'
             : `${paper.questions.length} question${paper.questions.length === 1 ? '' : 's'}, solved by Neo. Try each one first, then check the working.`}
         </p>
@@ -364,14 +366,14 @@ function Solved({ paper, entries, onOpenPack, onBack, onDelete, bar, footer }) {
       {footer}
       <ol className="space-y-4">
         {paper.questions.map((q, i) => (
-          <Question key={`${q.number}-${i}`} q={q} revise={packToRevise(q, entries)} onOpenPack={onOpenPack} />
+          <Question key={`${q.number}-${i}`} q={q} practice={paper.practice} revise={packToRevise(q, entries)} onOpenPack={onOpenPack} />
         ))}
       </ol>
     </div>
   )
 }
 
-function Question({ q, revise, onOpenPack }) {
+function Question({ q, practice, revise, onOpenPack }) {
   const [shown, setShown] = useState(false)
   return (
     <li className="card overflow-hidden">
@@ -388,8 +390,7 @@ function Question({ q, revise, onOpenPack }) {
       {shown ? (
         <div className="space-y-4 border-t border-stone-100 bg-stone-50/60 p-5">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-stone-500">
-            <NeoAvatar className="size-5 text-[10px]" />
-            Neo’s working
+            {practice ? 'Worked answer' : <><NeoAvatar className="size-5 text-[10px]" />Neo’s working</>}
           </p>
           <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-stone-800">
             {q.steps.map((step, i) => (
@@ -427,7 +428,7 @@ function Question({ q, revise, onOpenPack }) {
       ) : (
         <div className="border-t border-stone-100 p-3">
           <button type="button" onClick={() => setShown(true)} className="w-full rounded-xl py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50">
-            Show Neo’s solution
+            {practice ? 'Show the worked answer' : 'Show Neo’s solution'}
           </button>
         </div>
       )}
