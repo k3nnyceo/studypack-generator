@@ -115,7 +115,18 @@ export default function HomeFeed({ entries, online, onOpenPack, onViewLibrary, o
 // The last pack or paper the student had open, one tap from where they stopped.
 // Shown just under the greeting.
 export function HomePickUp({ entries, onOpenPack, onOpenPaper, className = '' }) {
-  const [item] = useState(() => resumeItem(readLast(), { entries, ownPapers: readSolved() }))
+  const [item, setItem] = useState(() => resumeItem(readLast(), { entries, ownPapers: readSolved() }))
+  // Progress synced from another device (src/lib/progressSync.js) arrives as a storage event.
+  const entriesRef = useRef(entries)
+  useEffect(() => {
+    entriesRef.current = entries
+  }, [entries])
+  useEffect(() => {
+    const onStorage = (e) =>
+      (e.key === 'studypack.resume.v1' || e.key === 'studypack.paper-progress.v1') && setItem(resumeItem(readLast(), { entries: entriesRef.current, ownPapers: readSolved() }))
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
   if (!item) return null
   const pack = item.kind === 'pack'
   const course = pack ? courseCode(item.entry.course, item.entry.topic, item.entry.title) : courseCode(item.course, item.title)

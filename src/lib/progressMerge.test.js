@@ -2,7 +2,7 @@
 // Combining study progress from several devices (src/lib/progressMerge.js).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mergeCounters, mergePlan, mergeProgress, mergeRecords, mergeStreak, totalCounters } from './progressMerge.js'
+import { mergeCounters, mergeLast, mergePapers, mergePlan, mergeProgress, mergeRecords, mergeStreak, totalCounters } from './progressMerge.js'
 
 test('each device’s XP and minutes are kept apart, so syncing twice counts nothing twice', () => {
   let doc = {}
@@ -41,4 +41,32 @@ test('flashcards and quiz answers keep the newest record', () => {
   assert.equal(merged.pack.c1.box, 0, '"Still learning" marked later wins')
   assert.equal(merged.pack.c2.box, 2, 'old records without a time: the later review date')
   assert.ok(merged.pack.c3 && merged.other.c9)
+})
+
+test('past-paper progress: the newer list per paper wins, 30 papers kept, junk dropped', () => {
+  const phone = { 'bank:p1': { checked: [0, 1], at: 200 }, 'bank:p2': { checked: [3], at: 50 } }
+  const laptop = { 'bank:p1': { checked: [], at: 300 }, 'own:x9': { checked: [2, 2, -1, 'a', 0], at: 10 }, 'evil key': { checked: [1], at: 999 }, 'bank:p3': { checked: [1] } }
+  const merged = mergePapers(phone, laptop)
+  assert.deepEqual(merged['bank:p1'], { checked: [], at: 300 }, '"Practise again" later on the laptop clears it')
+  assert.deepEqual(merged['bank:p2'], { checked: [3], at: 50 })
+  assert.deepEqual(merged['own:x9'], { checked: [0, 2], at: 10 })
+  assert.equal(merged['evil key'], undefined)
+  assert.equal(merged['bank:p3'], undefined, 'no time: dropped')
+  const many = Object.fromEntries(Array.from({ length: 35 }, (_, i) => [`bank:q${i}`, { checked: [0], at: i }]))
+  const kept = mergePapers(many, {})
+  assert.equal(Object.keys(kept).length, 30)
+  assert.equal(kept['bank:q4'], undefined)
+  assert.ok(kept['bank:q34'])
+})
+
+test('the pack or paper last open: the newer one, cleaned', () => {
+  const pack = { kind: 'pack', id: 'e1', fingerprint: 'fp', view: 'quiz', at: 100, extra: 'x' }
+  const paper = { kind: 'paper', id: 'bank:p1', title: 'MTH 101 practice questions', course: 'MTH 101', total: 4, practice: true, at: 200 }
+  assert.deepEqual(mergeLast(pack, paper), paper)
+  assert.deepEqual(mergeLast(paper, pack), paper)
+  assert.deepEqual(mergeLast(pack, null), { kind: 'pack', id: 'e1', fingerprint: 'fp', view: 'quiz', at: 100 })
+  assert.equal(mergeLast({ kind: 'other', id: 'x', at: 1 }, { id: 'y' }), null)
+  const merged = mergeProgress({}, { device: 'phone-123456', own: {}, papers: { 'bank:p1': { checked: [1], at: 5 } }, last: paper })
+  assert.deepEqual(merged.papers, { 'bank:p1': { checked: [1], at: 5 } })
+  assert.deepEqual(merged.last, paper)
 })

@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { readFocus } from './focus.js'
-import { mergePlan, mergeRecords, mergeStreak, totalCounters } from './progressMerge.js'
+import { mergeLast, mergePapers, mergePlan, mergeRecords, mergeStreak, totalCounters } from './progressMerge.js'
 
 // Study progress follows a signed-in student across devices: XP, focus
 // minutes and sessions, the streak, exam dates and today's ticks, flashcard
-// memory and quiz answers. Each device uploads what it has to
+// memory, quiz answers, past-paper answers checked and the pack or paper last
+// open ("Pick up where you left off"). Each device uploads what it has to
 // /api/library?progress=1 (server/library.js), which merges it into the
 // account's copy (src/lib/progressMerge.js), and takes back the result.
 //
@@ -17,13 +18,15 @@ import { mergePlan, mergeRecords, mergeStreak, totalCounters } from './progressM
 const DEVICE_KEY = 'studypack.device.v1'
 const SYNC_KEY = 'studypack.sync.v1'
 // Where each part of progress is saved on the device (src/lib/focus.js,
-// streak.js, examPlan.js, cardMemory.js and quizResults.js).
+// streak.js, examPlan.js, cardMemory.js, quizResults.js and resume.js).
 export const KEYS = {
   focus: 'studypack.focus.v1',
   streak: 'studypack.streak.v1',
   plan: 'studypack.plan.v1',
   cards: 'studypack.cards.v1',
   results: 'studypack.results.v1',
+  papers: 'studypack.paper-progress.v1',
+  last: 'studypack.resume.v1',
 }
 // While the app is open, sync this often.
 const SYNC_EVERY_MS = 2 * 60 * 1000
@@ -87,6 +90,8 @@ export function buildUpload(storage) {
     plan: readJson(storage, KEYS.plan, null),
     cards: readJson(storage, KEYS.cards, {}),
     results: readJson(storage, KEYS.results, {}),
+    papers: readJson(storage, KEYS.papers, {}),
+    last: readJson(storage, KEYS.last, null),
   }
 }
 
@@ -114,6 +119,9 @@ export function applyProgress(storage, progress, userId) {
   if (plan || progress.plan) save(KEYS.plan, mergePlan(plan ?? {}, progress.plan ?? {}))
   save(KEYS.cards, mergeRecords(readJson(storage, KEYS.cards, {}), progress.cards ?? {}))
   save(KEYS.results, mergeRecords(readJson(storage, KEYS.results, {}), progress.results ?? {}))
+  save(KEYS.papers, mergePapers(readJson(storage, KEYS.papers, {}), progress.papers ?? {}))
+  const last = mergeLast(readJson(storage, KEYS.last, null), progress.last)
+  if (last) save(KEYS.last, last)
   return changed
 }
 

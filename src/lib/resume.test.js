@@ -16,13 +16,25 @@ test('a bank paper and a saved copy of it share one progress key', () => {
 test('the last pack comes back with the screen it was on', () => {
   const s = store()
   assert.equal(readLast(s), null)
-  rememberPack('e1', 'flashcards', s)
-  const entry = { id: 'e1' }
+  const entry = { id: 'e1', fingerprint: 'fp1' }
+  rememberPack(entry, 'flashcards', s)
   assert.deepEqual(resumeItem(readLast(s), { entries: [entry], storage: s }), { kind: 'pack', entry, view: 'flashcards', where: 'Flashcards' })
   // Not a pack screen: ignored. A deleted pack: nothing to show.
-  rememberPack('e1', 'library', s)
+  rememberPack(entry, 'library', s)
   assert.equal(readLast(s).view, 'flashcards')
   assert.equal(resumeItem(readLast(s), { entries: [], storage: s }), null)
+  // The same pack under another id (synced from another device): found by its fingerprint.
+  const twin = { id: 'e9', fingerprint: 'fp1' }
+  assert.equal(resumeItem(readLast(s), { entries: [twin], storage: s }).entry, twin)
+})
+
+test('opening a paper without checking anything writes nothing (so it never beats newer progress from another device)', () => {
+  const s = store()
+  saveChecked('bank:p1', new Set(), s, 100)
+  assert.equal(s.getItem('studypack.paper-progress.v1'), null)
+  saveChecked('bank:p1', new Set([1]), s, 200)
+  saveChecked('bank:p1', new Set([1]), s, 300)
+  assert.equal(JSON.parse(s.getItem('studypack.paper-progress.v1'))['bank:p1'].at, 200)
 })
 
 test('a paper shows how far the student got, and goes once every answer is checked', () => {

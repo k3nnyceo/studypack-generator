@@ -70,3 +70,18 @@ test('signing in to another account takes the old account’s share out first', 
   assert.equal(phone.read(KEYS.focus).xp, 10)
   assert.equal(bola.devices['phone-123456'].xp, 10)
 })
+
+test('past-paper answers checked and "Pick up where you left off" reach the other device', () => {
+  const last = { kind: 'paper', id: 'bank:p1', title: 'MTH 101 practice questions', course: 'MTH 101', total: 4, practice: true, at: 500 }
+  const phone = device('phone-123456', { [KEYS.papers]: { 'bank:p1': { checked: [0, 1], at: 400 } }, [KEYS.last]: last })
+  const laptop = device('laptop-12345', { [KEYS.last]: { kind: 'pack', id: 'e1', fingerprint: 'fp', view: 'quiz', at: 100 } })
+  let account = sync({}, phone)
+  account = sync(account, laptop)
+  assert.deepEqual(laptop.read(KEYS.papers), { 'bank:p1': { checked: [0, 1], at: 400 } })
+  assert.deepEqual(laptop.read(KEYS.last), last, 'the phone opened its paper later than the laptop opened its pack')
+  // "Practise again" on the laptop clears the phone's too.
+  laptop.setItem(KEYS.papers, JSON.stringify({ 'bank:p1': { checked: [], at: 600 } }))
+  account = sync(account, laptop)
+  sync(account, phone)
+  assert.deepEqual(phone.read(KEYS.papers)['bank:p1'].checked, [])
+})

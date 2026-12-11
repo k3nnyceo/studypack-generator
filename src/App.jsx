@@ -132,10 +132,11 @@ export default function App() {
   const [classLink, setClassLink] = useState(linkedClass) // likewise
   const forgetClassLink = useCallback(() => setClassLink(null), [])
   const [activeEntryId, setActiveEntryId] = useState(null) // library entry currently open
-  // The home screen's "Pick up where you left off": the pack and screen last open.
-  useEffect(() => rememberPack(activeEntryId, view), [activeEntryId, view])
   const auth = useAuth()
   const library = useLibrary(auth.user, { onSessionExpired: auth.expire })
+  // The home screen's "Pick up where you left off": the pack and screen last open.
+  const activeEntry = activeEntryId ? library.entries.find((e) => e.id === activeEntryId) : null
+  useEffect(() => rememberPack(activeEntry, view), [activeEntry, view])
   // XP, streak, exams, flashcard memory and quiz answers follow the account
   // across devices (src/lib/progressSync.js).
   useProgressSync(auth.user)

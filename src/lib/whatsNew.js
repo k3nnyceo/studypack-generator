@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-papers-sync',
+    title: 'Your papers follow you',
+    body: 'Signed in, the answers you’ve checked in a past paper, and where you left off, now show on your other devices too. Start on your phone, carry on on a laptop.',
+  },
+  {
     id: '2026-12-pick-up',
     title: 'Pick up where you left off',
     body: 'Home now starts with the last pack or paper you had open. One tap takes you back, and papers remember which answers you’ve already checked.',
