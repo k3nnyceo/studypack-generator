@@ -6,6 +6,7 @@ import RateCard from './RateCard.jsx'
 import ShareMenu from './ShareMenu.jsx'
 import SourceLink from './SourceLink.jsx'
 import WhyWrong from './WhyWrong.jsx'
+import { buzz, pop } from '../lib/feel.js'
 import { scoreMessage } from '../lib/shareLinks.js'
 import { Button } from './ui.jsx'
 
@@ -41,10 +42,11 @@ export default function Quiz({ questions, modules, answers, onAnswer, onClearAns
 
   function choose(optionIndex) {
     if (!question || answer || showResults || optionIndex >= question.options.length) return
-    onAnswer(question.id, {
-      selected: question.options[optionIndex],
-      correct: optionIndex === question.correctIndex,
-    })
+    const correct = optionIndex === question.correctIndex
+    onAnswer(question.id, { selected: question.options[optionIndex], correct })
+    // A right answer pops with a splash; a wrong one shakes (OPTION_STYLES) with a firmer buzz.
+    if (correct) pop(document.querySelector(`[data-option="${optionIndex}"]`))
+    buzz(correct ? 'success' : 'miss')
   }
 
   function go(step) {
@@ -278,6 +280,7 @@ function QuestionCard({ question, answer, onChoose, neo }) {
         {question.options.map((option, i) => (
           <li key={i}>
             <OptionButton
+              index={i}
               letter={LETTERS[i]}
               text={option}
               state={optionState(question, answer, i)}
@@ -501,9 +504,10 @@ const LETTER_STYLES = {
   dimmed: 'bg-stone-100 text-stone-500',
 }
 
-function OptionButton({ letter, text, state, disabled, onClick }) {
+function OptionButton({ index, letter, text, state, disabled, onClick }) {
   return (
     <button
+      data-option={index}
       onClick={onClick}
       disabled={disabled}
       className={`group flex w-full items-center gap-4 rounded-2xl px-4 py-3.5 text-left ring-1 transition duration-200 disabled:cursor-default ${OPTION_STYLES[state]}`}

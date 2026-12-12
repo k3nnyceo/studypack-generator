@@ -5,6 +5,7 @@ import { paperKey, readPaper, rememberPaper, savePaper } from '../lib/resume.js'
 import { formatResetTime } from '../lib/billing.js'
 import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, solveQuestion, updateSolved, waitForSolve } from '../lib/pastQuestions.js'
 import { fetchPaper } from '../lib/paperBank.js'
+import { buzz, pop } from '../lib/feel.js'
 import { paperScoreShare } from '../lib/shareLinks.js'
 import { BankPaperBar, BankSearch, ShareToBank } from './PaperBank.jsx'
 import SnapQuestion from './SnapQuestion.jsx'
@@ -571,7 +572,7 @@ function Question({ id, q, practice, revise, onOpenPack, shown, onShow, mark, on
           <div className="space-y-2.5 border-t border-stone-200/70 pt-4">
             <p className="text-sm font-semibold text-stone-700">How did you do?</p>
             <div className="grid grid-cols-2 gap-2">
-              <MarkButton active={mark === 'got'} icon={Check} tone="bg-emerald-500 ring-emerald-500" onClick={() => onMark('got')}>
+              <MarkButton active={mark === 'got'} icon={Check} tone="bg-emerald-500 ring-emerald-500" win onClick={() => onMark('got')}>
                 Got it
               </MarkButton>
               <MarkButton active={mark === 'missed'} icon={X} tone="bg-rose-500 ring-rose-500" onClick={() => onMark('missed')}>
@@ -592,12 +593,20 @@ function Question({ id, q, practice, revise, onOpenPack, shown, onShow, mark, on
 }
 
 // Tapping the chosen one again clears it.
-function MarkButton({ active, icon: Icon, tone, onClick, children }) {
+// Got it / Missed it. Marking it "Got it" pops with a splash and a double
+// buzz; "Missed it" just a firmer buzz and a bounce (src/lib/feel.js).
+function MarkButton({ active, icon: Icon, tone, win, onClick, children }) {
   return (
     <button
       type="button"
       aria-pressed={active}
-      onClick={onClick}
+      onClick={(e) => {
+        if (!active) {
+          pop(e.currentTarget, { burst: win })
+          buzz(win ? 'success' : 'miss')
+        }
+        onClick()
+      }}
       className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 transition ${active ? `${tone} text-white` : 'bg-white text-stone-700 ring-stone-200 hover:bg-stone-100'}`}
     >
       <Icon className="size-4" aria-hidden />
@@ -638,7 +647,7 @@ function ScoreShare({ got, of, course, practice, progressKey, bankId, inviteCode
   return (
     <div className="rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100">
       <div className="flex items-center gap-3">
-        <span className="text-3xl font-extrabold tracking-tight text-brand-700">
+        <span className="pop-in text-3xl font-extrabold tracking-tight text-brand-700">
           {got}/{of}
         </span>
         <span className="text-sm leading-snug text-stone-700">

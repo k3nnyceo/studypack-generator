@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowRight, CircleCheck, CircleX, Clock, Flag, RotateCcw, Timer, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { doneBy, useNow } from '../lib/feel.js'
 import { shuffled } from '../lib/flashcards.js'
 import FilterChip from './FilterChip.jsx'
 import { Button, Eyebrow } from './ui.jsx'
@@ -43,6 +44,7 @@ function ExamSetup({ questions, modules, onStart, onExit }) {
   const [length, setLength] = useState(() => Math.min(20, questions.length))
   const [pace, setPace] = useState(60)
   const count = Math.min(length, pool.length)
+  const now = useNow()
 
   function start() {
     const deck = shuffled(pool).slice(0, count)
@@ -102,6 +104,7 @@ function ExamSetup({ questions, modules, onStart, onExit }) {
             <span>
               <span className="font-semibold">{count} questions</span> in{' '}
               <span className="font-semibold">{formatDuration(count * pace)}</span>
+              <span className="block text-sm text-stone-500">Start now and you’re done by {doneBy(count * pace * 1000, now)}</span>
             </span>
           </p>
           <Button variant="primary" size="lg" icon={Timer} onClick={start} disabled={count === 0}>

@@ -1,6 +1,7 @@
 import { BookOpen, CalendarClock, Check, Layers, ListChecks, Plus, Sparkles, Timer, X } from 'lucide-react'
 import { useState } from 'react'
 import { examLabel, TASK_XP } from '../lib/examPlan.js'
+import { buzz, pop } from '../lib/feel.js'
 import { Button } from './ui.jsx'
 
 const TASK_ICONS = { review: Layers, guide: BookOpen, quiz: ListChecks, exam: Timer, make: Sparkles }
@@ -77,7 +78,13 @@ export default function ExamPlan({ exams, tasks, done, courses, today, onAddExam
                     role="checkbox"
                     aria-checked={isDone}
                     aria-label={`${isDone ? 'Untick' : 'Tick off'}: ${task.text}`}
-                    onClick={() => onToggle(task)}
+                    onClick={(e) => {
+                      if (!isDone) {
+                        pop(e.currentTarget)
+                        buzz('success')
+                      }
+                      onToggle(task)
+                    }}
                     className={`flex size-6 shrink-0 items-center justify-center rounded-lg ring-2 transition ${isDone ? 'bg-emerald-500 text-white ring-emerald-500' : 'text-transparent ring-stone-300 hover:ring-brand-400'}`}
                   >
                     <Check className="size-4" strokeWidth={3} aria-hidden />

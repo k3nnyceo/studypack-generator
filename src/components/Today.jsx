@@ -1,6 +1,7 @@
 import { ArrowRight, CalendarClock, Flame, Headphones, Layers, Pause, Play, Plus, Share2, Square, Timer, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { examLabel } from '../lib/examPlan.js'
+import { doneBy, useNow } from '../lib/feel.js'
 import { clock, FINISH_BONUS, GOALS, LENGTHS } from '../lib/focus.js'
 import { SOUNDS } from '../lib/studySound.js'
 import ShareMenu from './ShareMenu.jsx'
@@ -202,6 +203,7 @@ function FocusTimer({ focus, entries, openTopic, sound }) {
   const topics = [...new Set([openTopic, ...entries.map((e) => e.topic)].filter(Boolean))].slice(0, 8)
   const [label, setLabel] = useState(topics[0] ?? '')
   const t = focus.timerState
+  const now = useNow()
 
   return (
     <section className="card flex flex-col p-6 sm:p-8" aria-labelledby="focus-timer">
@@ -218,6 +220,7 @@ function FocusTimer({ focus, entries, openTopic, sound }) {
           <p className="mt-2 text-sm text-stone-500">
             {t.paused ? 'Paused' : 'Focusing'}
             {focus.timer.label && ` on ${focus.timer.label}`} · {Math.floor(t.elapsedMs / 60_000)} min so far
+            {!t.paused && ` · ends ${doneBy(t.remainingMs)}`}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             {t.paused ? (
@@ -276,6 +279,7 @@ function FocusTimer({ focus, entries, openTopic, sound }) {
           <Button variant="primary" size="lg" icon={Play} className="mt-6 w-full" onClick={() => focus.start(length, label)}>
             Start {length}-minute focus
           </Button>
+          <p className="mt-2 text-center text-sm text-stone-500">Start now and you’re done by {doneBy(length * 60_000, now)}</p>
         </div>
       )}
     </section>
