@@ -5,6 +5,7 @@ import AiGenerate from './components/AiGenerate.jsx'
 import { SkeletonPage } from './components/ui.jsx'
 import AppHeader from './components/AppHeader.jsx'
 import ExtractedPreview from './components/ExtractedPreview.jsx'
+import FeelSettings from './components/FeelSettings.jsx'
 import Flashcards from './components/Flashcards.jsx'
 import GuideHero from './components/GuideHero.jsx'
 import Landing from './components/Landing.jsx'
@@ -1074,6 +1075,11 @@ export default function App() {
                 notify(`You’re on ${state.plans.find((p) => p.id === state.plan)?.name}. Thank you!`)
               }}
             />
+          )}
+          {view === 'plans' && (
+            <div className="mt-8">
+              <FeelSettings />
+            </div>
           )}
 
           {view === 'explore' && (

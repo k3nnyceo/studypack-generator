@@ -385,6 +385,20 @@ html.dark .skeleton::after {
   }
 }
 
+/* The Animations switch on the Me screen (src/lib/feel.js) does the same. */
+html[data-calm] .animate-page-in,
+html[data-calm] .animate-card-next,
+html[data-calm] .animate-card-prev,
+html[data-calm] .animate-shake,
+html[data-calm] .animate-score-ring,
+html[data-calm] .pop-in,
+html[data-calm] .skeleton::after {
+  animation: none;
+}
+html[data-calm] .motion-reduce\:transition-none {
+  transition: none;
+}
+
 /* Listen mode (src/components/ListenPlayer.jsx): Ask Neo moves up above the player. */
 html[data-listening] .ask-neo-fab {
   bottom: calc(14rem + env(safe-area-inset-bottom));

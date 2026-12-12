@@ -126,3 +126,11 @@
     animation: none;
   }
 }
+
+/* The Animations switch on the Me screen (src/lib/feel.js). */
+html[data-calm] .source-flash,
+html[data-calm] .animate-sheet-up,
+html[data-calm] .animate-sheet-fade,
+html[data-calm] .animate-drawer-in {
+  animation: none;
+}

@@ -678,7 +678,7 @@ function PdfThumb({ doc, n, size, width, root }) {
   return <span ref={holder} className="block size-full" aria-hidden />
 }
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const reducedMotion = () => document.documentElement.hasAttribute('data-calm') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const lastIndex = (source) => source.sections.at(-1)?.index ?? source.sections.length
 const labelFor = (source, index) =>
   source.type === 'video' ? (source.sections.find((s) => s.index === index)?.title ?? `Section ${index}`) : `${unitOf(source)} ${index}`

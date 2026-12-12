@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-feel-settings',
+    title: 'Turn off the buzz or the animations',
+    body: 'Studying somewhere quiet? Turn off vibration, the pops and the page slides on the Me screen. Your choice stays on this phone.',
+    cta: { label: 'Open settings', view: 'plans' },
+  },
+  {
     id: '2026-12-pack-search',
     title: 'Pack search that understands course codes',
     body: 'Search CHM101, chm 101 or CHEM 101 and get the same packs. If there is no pack for your course yet, you see the closest ones and can make your own from your notes.',

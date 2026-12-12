@@ -7,12 +7,48 @@ import { useEffect, useState } from 'react'
 
 const PATTERNS = { tap: 8, success: [10, 50, 14], miss: 22 }
 
+// The student's choice on the Me screen (src/components/FeelSettings.jsx),
+// kept on this device: studypack.feel.v1 = { buzz: bool, motion: bool }.
+// Both are on unless turned off; the phone's own "reduce motion" still wins.
+const KEY = 'studypack.feel.v1'
+const DEFAULT = { buzz: true, motion: true }
+
+export function readFeel(storage = globalThis.localStorage) {
+  try {
+    const s = JSON.parse(storage?.getItem(KEY) ?? 'null')
+    return { buzz: s?.buzz !== false, motion: s?.motion !== false }
+  } catch {
+    return DEFAULT
+  }
+}
+
+export function writeFeel(feel, storage = globalThis.localStorage) {
+  const next = { buzz: feel.buzz !== false, motion: feel.motion !== false }
+  try {
+    storage?.setItem(KEY, JSON.stringify(next))
+  } catch {
+    // Private mode or storage full: the choice lasts until the page closes.
+  }
+  applyFeel(next)
+  return next
+}
+
+// Animations off: html[data-calm] turns off the CSS animations (src/index.css).
+export function applyFeel(feel = readFeel(), root = globalThis.document?.documentElement) {
+  if (!root) return
+  if (feel.motion) root.removeAttribute('data-calm')
+  else root.setAttribute('data-calm', '')
+}
+
 function reducedMotion() {
+  if (!readFeel().motion) return true
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 // A buzz: 'tap' (a light tick), 'success' (two quick taps) or 'miss' (one firmer one).
-export function buzz(kind = 'tap') {
+// `force` plays it even when vibration is off (not used for wins and misses).
+export function buzz(kind = 'tap', { force = false } = {}) {
+  if (!force && !readFeel().buzz) return
   try {
     navigator.vibrate?.(PATTERNS[kind] ?? PATTERNS.tap)
   } catch {
