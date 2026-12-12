@@ -69,7 +69,7 @@ export default function WeakTopics({ entries, online, onOpenPack, onOpenPaper })
                   </TopicAction>
                 )}
                 <TopicAction icon={RotateCcw} onClick={() => onOpenPaper(source === 'own' ? t.paperKey : id)}>
-                  Try the paper again
+                  Try again
                 </TopicAction>
               </div>
             </li>
