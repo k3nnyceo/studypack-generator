@@ -5,9 +5,11 @@ import { paperKey, readPaper, rememberPaper, savePaper } from '../lib/resume.js'
 import { formatResetTime } from '../lib/billing.js'
 import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, solveQuestion, updateSolved, waitForSolve } from '../lib/pastQuestions.js'
 import { fetchPaper } from '../lib/paperBank.js'
+import { paperScoreShare } from '../lib/shareLinks.js'
 import { BankPaperBar, BankSearch, ShareToBank } from './PaperBank.jsx'
 import SnapQuestion from './SnapQuestion.jsx'
 import NeoAvatar from './NeoAvatar.jsx'
+import ShareMenu from './ShareMenu.jsx'
 import SignIn from './SignIn.jsx'
 import { Rich } from './source/Blocks.jsx'
 import { Badge, Button, Eyebrow } from './ui.jsx'
@@ -19,7 +21,7 @@ const savedDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 's
 // device. `entries` (the library) suggest a pack to revise each topic from.
 // Below, the past-paper bank (src/components/PaperBank.jsx): solved papers
 // students shared, found by course. `paperId` opens one from a shared link.
-export default function PastQuestions({ signedIn, authReady, online, entries, canUpgrade, onOpenPlans, onOpenPack, paperId, onPaperOpened }) {
+export default function PastQuestions({ signedIn, authReady, online, entries, canUpgrade, onOpenPlans, onOpenPack, paperId, onPaperOpened, inviteCode }) {
   const [papers, setPapers] = useState(readSolved)
   const [openId, setOpenId] = useState(null)
   // A paper from the bank being read: { status: 'loading' | 'ready' | 'error', paper?, error? }
@@ -133,6 +135,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
         key={bank.paper.id}
         paper={bank.paper}
         progressKey={paperKey({ id: bank.paper.id, fromBank: true })}
+        inviteCode={inviteCode}
         entries={entries}
         onOpenPack={onOpenPack}
         onBack={() => setBank(null)}
@@ -158,6 +161,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
         key={open.id}
         paper={open}
         progressKey={paperKey(open)}
+        inviteCode={inviteCode}
         entries={entries}
         onOpenPack={onOpenPack}
         onBack={() => setOpenId(null)}
@@ -348,7 +352,7 @@ function Working({ status, onCancel }) {
 // checked, back through the ones marked "Missed it".
 // Answers checked (and marked) are kept under `progressKey`, follow the
 // account, and make this paper the home screen's "Pick up where you left off".
-function Solved({ paper, progressKey, entries, onOpenPack, onBack, onDelete, bar, footer }) {
+function Solved({ paper, progressKey, inviteCode, entries, onOpenPack, onBack, onDelete, bar, footer }) {
   const [progress, setProgress] = useState(() => readPaper(progressKey))
   const { checked: shown, marks } = progress
   useEffect(() => {
@@ -459,6 +463,9 @@ function Solved({ paper, progressKey, entries, onOpenPack, onBack, onDelete, bar
               </button>
             )}
           </div>
+          {next === -1 && got + missed === total && total > 0 && (
+            <ScoreShare got={got} of={total} course={courseCode(paper.course, paper.title)} practice={paper.practice} progressKey={progressKey} inviteCode={inviteCode} />
+          )}
           {bar}
         </div>
       </section>
@@ -576,5 +583,26 @@ function MarkButton({ active, icon: Icon, tone, onClick, children }) {
       <Icon className="size-4" aria-hidden />
       {children}
     </button>
+  )
+}
+
+// Once every answer is marked: the score, and buttons to share it. A bank
+// paper's link opens that paper for whoever taps it.
+function ScoreShare({ got, of, course, practice, progressKey, inviteCode }) {
+  const paperId = progressKey.startsWith('bank:') ? progressKey.slice(5) : null
+  const { text, url } = paperScoreShare({ got, of, course, practice, paperId, ref: inviteCode ?? 'share-score' })
+  const good = got / of >= 0.5
+  return (
+    <div className="rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100">
+      <div className="flex items-center gap-3">
+        <span className="text-3xl font-extrabold tracking-tight text-brand-700">
+          {got}/{of}
+        </span>
+        <span className="text-sm leading-snug text-stone-700">
+          {got === of ? 'Every one right. Show it off.' : good ? 'Nice work. Share your score.' : 'Keep at it. Share this paper with your course mates.'}
+        </span>
+      </div>
+      <ShareMenu size="sm" className="mt-3" text={text} url={url} />
+    </div>
   )
 }

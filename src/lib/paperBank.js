@@ -92,10 +92,12 @@ export const paperUrl = (id, ref = 'paper') => `${window.location.origin}/?paper
 export function takePaperParam() {
   const url = new URL(window.location.href)
   const id = url.searchParams.get('paper')
-  if (id === null) return null
-  url.searchParams.delete('paper')
+  // A shared score (src/lib/shareLinks.js paperScoreShare) is only for the link's preview.
+  const score = ['score', 'of', 'c'].filter((p) => url.searchParams.has(p))
+  if (id === null && !score.length) return null
+  for (const p of ['paper', ...score]) url.searchParams.delete(p)
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
-  return PAPER_ID.test(id) ? id : null
+  return id !== null && PAPER_ID.test(id) ? id : null
 }
 
 // The university this student shares under, remembered on this device.

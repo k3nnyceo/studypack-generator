@@ -70,6 +70,40 @@ export function scoreMessage({ correct, total, label }) {
   return `Studying ${label} with StudyPack: it turns lecture notes into study guides, flashcards and quizzes. Try it free:`
 }
 
+// A past-paper score to show off (the paper page, once every answer is marked
+// "Got it" or "Missed it"): the score and course code ride in the link, so its
+// preview on X and WhatsApp is a picture of them (server/packPage.js,
+// server/shareCard.js), and a bank paper's link opens that paper. Nothing
+// personal in it. A low score isn't shown off: the paper is shared plainly.
+const COURSE_CODE = /^[A-Z]{2,4} \d{3}$/
+const PAPER_ID = /^[a-z0-9]{6,24}$/
+export function paperScoreShare({ origin = window.location.origin, got, of, course = '', practice = false, paperId = null, ref = null }) {
+  const what = `${COURSE_CODE.test(course) ? `${course} ` : ''}${practice ? 'practice questions' : 'past questions'}`
+  const url = new URL('/', origin)
+  const good = of > 0 && got / of >= 0.5
+  if (good) {
+    url.searchParams.set('score', String(got))
+    url.searchParams.set('of', String(of))
+    if (COURSE_CODE.test(course)) url.searchParams.set('c', course)
+  }
+  if (paperId && PAPER_ID.test(paperId)) url.searchParams.set('paper', paperId)
+  if (ref) url.searchParams.set('ref', ref)
+  const cheer = got === of ? '💯' : got / of >= 0.8 ? '🔥' : '💪'
+  const text = good
+    ? `I got ${got}/${of} on ${what} on StudyPack ${cheer} Every question has a worked answer. Try it free:`
+    : `Practising ${what} on StudyPack: every question has a worked answer. Try it free:`
+  return { text, url: url.href }
+}
+
+// The score in a shared link, checked: { got, of, course } or null.
+export function readScoreParams(params) {
+  const of = Number(params.get('of'))
+  const got = Number(params.get('score'))
+  if (!params.has('score') || !Number.isInteger(of) || of < 1 || of > 200 || !Number.isInteger(got) || got < 0 || got > of) return null
+  const course = params.get('c') ?? ''
+  return { got, of, course: COURSE_CODE.test(course) ? course : '' }
+}
+
 export const packMessage = ({ label }) => `Free ${label} study pack on StudyPack: summaries, worked examples, flashcards and a quiz 📚`
 
 // The ?pack= this page was opened with (once per load), removed from the

@@ -1041,6 +1041,7 @@ export default function App() {
                   onOpenPack={openFromLibrary}
                   paperId={paperLink}
                   onPaperOpened={() => setPaperLink(null)}
+                  inviteCode={inviteCode}
                 />
               </Suspense>
             </LoadBoundary>

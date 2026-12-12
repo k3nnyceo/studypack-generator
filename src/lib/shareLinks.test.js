@@ -2,7 +2,7 @@
 // Share links and messages for X and WhatsApp (src/lib/shareLinks.js).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { packLabel, packMessage, readStreakParams, scoreMessage, shareUrl, streakUrl, takePackParam, whatsappShareUrl, xShareUrl } from './shareLinks.js'
+import { packLabel, packMessage, paperScoreShare, readScoreParams, readStreakParams, scoreMessage, shareUrl, streakUrl, takePackParam, whatsappShareUrl, xShareUrl } from './shareLinks.js'
 
 const origin = 'https://studypack-generator.vercel.app'
 const id = '1a2b3c4d-1a2b-1a2b-1a2b-1a2b3c4d5e6f'
@@ -62,4 +62,25 @@ test('a streak link carries the numbers and the invite code, and is read back sa
   assert.deepEqual(readStreakParams(new URL(url).searchParams), { streak: 6, level: 5, hours: 12 })
   assert.equal(readStreakParams(new URLSearchParams('streak=abc&level=2')), null)
   assert.equal(readStreakParams(new URLSearchParams('streak=0&level=2')), null)
+})
+
+test('a past-paper score: a good one goes in the link and message, a low one shares the paper plainly', () => {
+  const good = paperScoreShare({ origin, got: 7, of: 10, course: 'PHY 108', practice: true, paperId: '850b6e347676', ref: 'i-abc1234' })
+  assert.equal(good.url, `${origin}/?score=7&of=10&c=PHY+108&paper=850b6e347676&ref=i-abc1234`)
+  assert.match(good.text, /^I got 7\/10 on PHY 108 practice questions on StudyPack 💪/)
+  assert.match(paperScoreShare({ origin, got: 4, of: 4, course: 'PHY 108' }).text, /4\/4 on PHY 108 past questions on StudyPack 💯/)
+  const low = paperScoreShare({ origin, got: 1, of: 4, course: 'PHY 108', paperId: 'Bad id!', ref: 'share-score' })
+  assert.equal(low.url, `${origin}/?ref=share-score`, 'no score, and a bad paper id left out')
+  assert.match(low.text, /^Practising PHY 108 past questions/)
+  assert.equal(paperScoreShare({ origin, got: 3, of: 4, course: 'Physics <b>' }).url, `${origin}/?score=3&of=4`, 'only a course code goes in')
+})
+
+test('a shared score is read back only when it makes sense', () => {
+  const read = (q) => readScoreParams(new URLSearchParams(q))
+  assert.deepEqual(read('score=7&of=10&c=PHY+108'), { got: 7, of: 10, course: 'PHY 108' })
+  assert.deepEqual(read('score=0&of=3&c=<script>'), { got: 0, of: 3, course: '' })
+  assert.equal(read('score=11&of=10'), null)
+  assert.equal(read('score=1.5&of=10'), null)
+  assert.equal(read('of=10'), null)
+  assert.equal(read('score=1&of=500'), null)
 })

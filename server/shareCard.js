@@ -4,6 +4,7 @@
 // title) under a link, so the pack's name is in the picture itself.
 import { readFileSync } from 'node:fs'
 import { ImageResponse } from '@vercel/og'
+import { coverColors } from '../src/lib/homeFeed.js'
 import { packLabel } from '../src/lib/shareLinks.js'
 
 // Plus Jakarta Sans (SIL Open Font License, server/fonts/OFL.txt) and the app icon.
@@ -98,6 +99,46 @@ export function streakCardElement({ streak, level, hours }) {
 }
 
 export const streakCardImage = (s) => new ImageResponse(streakCardElement(s), { width: 1200, height: 630, fonts: CARD_FONTS })
+
+// A shared past-paper score ({ got, of, course }, src/lib/shareLinks.js
+// paperScoreShare), on the course's cover colours as in the app.
+export function scoreCardElement({ got, of, course }) {
+  const [from, to] = coverColors(course || 'Paper')
+  const pill = (text) => h('div', { padding: '12px 26px', borderRadius: 999, background: 'rgba(255,255,255,0.18)', fontSize: 32, fontWeight: 700 }, text)
+  return h(
+    'div',
+    {
+      width: '100%',
+      height: '100%',
+      flexDirection: 'column',
+      justifyContent: 'space-between',
+      padding: '64px 72px',
+      background: `linear-gradient(135deg, ${from} 0%, ${to} 100%)`,
+      color: '#ffffff',
+      fontFamily: 'Jakarta',
+    },
+    h(
+      'div',
+      { alignItems: 'center', justifyContent: 'space-between' },
+      h('div', { alignItems: 'center', gap: 20 }, img(icon, { width: 72, height: 72, borderRadius: 18 }), h('div', { fontSize: 36, fontWeight: 800 }, 'StudyPack')),
+      course ? pill(course) : null,
+    ),
+    h(
+      'div',
+      { flexDirection: 'column', gap: 6 },
+      h('div', { fontSize: 196, fontWeight: 800, lineHeight: 1, letterSpacing: -4 }, `${got}/${of}`),
+      h('div', { fontSize: 52, fontWeight: 700, color: 'rgba(255,255,255,0.94)' }, `on ${course ? `${course} ` : ''}past questions`),
+    ),
+    h(
+      'div',
+      { alignItems: 'center', justifyContent: 'space-between', fontSize: 28, fontWeight: 600 },
+      h('div', { color: 'rgba(255,255,255,0.88)' }, 'Worked answers for every question'),
+      h('div', { color: 'rgba(255,255,255,0.75)' }, 'studypack-generator.vercel.app'),
+    ),
+  )
+}
+
+export const scoreCardImage = (s) => new ImageResponse(scoreCardElement(s), { width: 1200, height: 630, fonts: CARD_FONTS })
 
 // A class invite ({ name, ownerName, pack }, server/packPage.js classSummary).
 // No member count: the picture is cached for a day, the count changes.

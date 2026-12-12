@@ -1,5 +1,5 @@
 // Vercel Routing Middleware. A shared pack link (/?pack=<id>), a shared
-// streak (/?streak=…, src/lib/shareLinks.js) or a class invite (/?class=<id>,
+// streak or past-paper score (/?streak=…, /?score=…, src/lib/shareLinks.js) or a class invite (/?class=<id>,
 // src/lib/classes.js) is served by
 // api/pack-page.js, which puts that pack's title, description and picture in
 // the page, so X and WhatsApp previews show the pack (or streak, or class). Everything else carries
@@ -11,6 +11,6 @@ export const config = { matcher: '/' }
 
 export default function middleware(request) {
   const url = new URL(request.url)
-  if (!['pack', 'streak', 'class'].some((p) => url.searchParams.has(p))) return next()
+  if (!['pack', 'streak', 'score', 'class'].some((p) => url.searchParams.has(p))) return next()
   return rewrite(new URL(`/api/pack-page${url.search}`, url))
 }

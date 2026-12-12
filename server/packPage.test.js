@@ -5,8 +5,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { memoryClassStore } from './classes.js'
-import { handleOgImage, handlePackPage, withPackPreview, withStreakPreview } from './packPage.js'
-import { classCardElement } from './shareCard.js'
+import { handleOgImage, handlePackPage, withPackPreview, withScorePreview, withStreakPreview } from './packPage.js'
+import { classCardElement, scoreCardElement } from './shareCard.js'
 import { memoryStore } from './usageLimits.js'
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
@@ -91,6 +91,30 @@ test('a shared streak gets its own preview and picture; nonsense numbers are ign
   const fake = fakeRes()
   await handleOgImage(req('/api/pack-page?image=1&streak=99999999&level=5'), fake, { store: memoryStore() })
   assert.equal(fake.status, 302, 'not a real streak: the site picture')
+})
+
+test('a shared past-paper score gets its own preview and picture; nonsense is ignored', async () => {
+  const out = withScorePreview(html, { got: 7, of: 10, course: 'PHY 108' }, origin, '850b6e347676')
+  assert.match(out, /<title>7\/10 on PHY 108 past questions \| StudyPack<\/title>/)
+  assert.match(out, /og:image" content="https:\/\/studypack-generator.vercel.app\/api\/pack-page\?image=1&amp;score=7&amp;of=10&amp;c=PHY%20108"/)
+  assert.match(out, /og:url" content="https:\/\/studypack-generator.vercel.app\/\?score=7&amp;of=10&amp;c=PHY%20108&amp;paper=850b6e347676"/)
+
+  const page = fakeRes()
+  await handlePackPage(req('/?score=3&of=4&c=CHM+102&paper=abc123def456'), page, { store: memoryStore(), load: async () => html })
+  assert.match(page.body, /3\/4 on CHM 102 past questions/)
+
+  const drawn = fakeRes()
+  let drew
+  await handleOgImage(req('/api/pack-page?image=1&score=3&of=4&c=CHM+102'), drawn, {
+    store: memoryStore(),
+    renderScore: (s) => ((drew = s), new Response(new Uint8Array([137, 80, 78, 71]))),
+  })
+  assert.equal(drawn.status, 200)
+  assert.deepEqual(drew, { got: 3, of: 4, course: 'CHM 102' })
+  const fake = fakeRes()
+  await handleOgImage(req('/api/pack-page?image=1&score=9&of=4'), fake, { store: memoryStore() })
+  assert.equal(fake.status, 302, 'not a real score: the site picture')
+  assert.match(JSON.stringify(scoreCardElement({ got: 3, of: 4, course: 'CHM 102' })), /3\/4.*on CHM 102 past questions/)
 })
 
 test('a class invite gets the class in its preview and picture, never the board', async () => {
