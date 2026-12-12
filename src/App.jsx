@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Analytics } from '@vercel/analytics/react'
 import { analyticsPath, cleanAnalyticsEvent } from './lib/analytics.js'
 import AiGenerate from './components/AiGenerate.jsx'
+import { SkeletonPage } from './components/ui.jsx'
 import AppHeader from './components/AppHeader.jsx'
 import ExtractedPreview from './components/ExtractedPreview.jsx'
 import Flashcards from './components/Flashcards.jsx'
@@ -1096,7 +1097,7 @@ export default function App() {
 
           {view === 'solve' && (
             <LoadBoundary onClose={() => navigate('home')}>
-              <Suspense fallback={null}>
+              <Suspense fallback={<SkeletonPage label="Loading past questions" />}>
                 <PastQuestions
                   signedIn={Boolean(auth.user)}
                   authReady={auth.ready}
@@ -1115,7 +1116,7 @@ export default function App() {
 
           {view === 'class' && (
             <LoadBoundary onClose={() => navigate('home')}>
-              <Suspense fallback={null}>
+              <Suspense fallback={<SkeletonPage label="Loading your class" />}>
                 <ClassBoard
                   user={auth.user}
                   authReady={auth.ready}

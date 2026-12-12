@@ -13,7 +13,7 @@ import NeoAvatar from './NeoAvatar.jsx'
 import ShareMenu from './ShareMenu.jsx'
 import SignIn from './SignIn.jsx'
 import { Rich } from './source/Blocks.jsx'
-import { Badge, Button, Eyebrow } from './ui.jsx'
+import { Badge, Button, Eyebrow, SkeletonPage } from './ui.jsx'
 
 const savedDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -121,9 +121,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
             All papers
           </Button>
           {bank.status === 'loading' ? (
-            <p className="flex items-center gap-2 text-stone-600" role="status">
-              <Loader2 className="size-5 animate-spin" aria-hidden /> Opening the paper…
-            </p>
+            <SkeletonPage label="Opening the paper" rows={4} />
           ) : (
             <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">
               {bank.error}

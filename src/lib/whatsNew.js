@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-skeletons',
+    title: 'Faster-feeling loading',
+    body: 'On slow data, the past-paper bank, the Pack library and opening a paper now show the page taking shape instead of a spinning wheel.',
+    cta: { label: 'Open past questions', view: 'solve' },
+  },
+  {
     id: '2026-12-feel-done-by',
     title: 'Wins you can feel, and a finish time',
     body: 'Right answers, Got it and ticked-off tasks now pop with a little splash, and Android phones give a short buzz. The focus timer and mock exams also show the time you will be done by.',

@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { askedBefore, askedCourses, askForPaper, browseBank, cleanCourse, cleanYear, findPapers, forgetAsked, paperUrl, rememberAsked, rememberUniversity, REPORT_REASONS, reportPaper, savedUniversity, sharePaper, UNIVERSITIES } from '../lib/paperBank.js'
 import ShareMenu from './ShareMenu.jsx'
 import SignIn from './SignIn.jsx'
-import { Button } from './ui.jsx'
+import { Button, SkeletonRows } from './ui.jsx'
 
 const sharedDate = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' })
 
@@ -181,7 +181,8 @@ export function BankSearch({ online, signedIn, onOpen }) {
         </p>
       )}
 
-      {papers.length > 0 && (
+      {(busy || (online && !overview && !error)) && <SkeletonRows count={busy ? 3 : 4} label={busy ? 'Finding papers' : 'Loading the bank'} />}
+      {!busy && papers.length > 0 && (
         <ul className="space-y-2">
           {!found && <li className="text-xs font-semibold tracking-wide text-stone-500 uppercase">Newest</li>}
           {papers.map((p) => (

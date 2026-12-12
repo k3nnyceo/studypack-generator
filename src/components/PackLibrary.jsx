@@ -5,7 +5,7 @@ import { departmentOf, groupByDepartment } from '../lib/departments.js'
 import { packLabel, packMessage, shareUrl } from '../lib/shareLinks.js'
 import ShareMenu from './ShareMenu.jsx'
 import SignIn from './SignIn.jsx'
-import { Badge, Button, Eyebrow } from './ui.jsx'
+import { Badge, Button, Eyebrow, SkeletonCards, SkeletonLine } from './ui.jsx'
 
 // The Pack library: ready-made packs from StudyPack (verified) and from
 // students who chose to share. Adding one copies it into the student's own
@@ -104,9 +104,10 @@ export default function PackLibrary({
       )}
 
       {!shared ? (
-        <div className="flex justify-center py-16" role="status">
-          <Loader2 className="size-6 animate-spin text-brand-600" aria-label="Loading the Pack library" />
-        </div>
+        <section className="space-y-3">
+          <SkeletonLine className="h-3.5 w-48" />
+          <SkeletonCards count={6} label="Loading the Pack library" />
+        </section>
       ) : groups.length === 0 ? (
         <div className="card px-6 py-14 text-center text-stone-500">
           {query ? 'No packs match that search.' : 'No packs yet. Share one from your library to start it off.'}
