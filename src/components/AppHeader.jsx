@@ -22,6 +22,8 @@ export default function AppHeader({
   billing,
   focusTimer,
 }) {
+  // The New button shows on these; on phones the logo drops its name to make room.
+  const showNew = !['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve'].includes(view)
   const showTabs = !['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve', 'class'].includes(view) && (hasNotes || guide)
 
   const tabs = [
@@ -47,6 +49,8 @@ export default function AppHeader({
     return () => observer.disconnect()
   }, [])
 
+  // From lg up the tabs share one line with everything else, in a row capped at
+  // max-w-6xl, so they keep their short names even on wide screens.
   return (
     <header ref={bar} className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/75 backdrop-blur-xl backdrop-saturate-150">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 xl:gap-x-6 px-4 py-3 sm:px-6">
@@ -56,7 +60,7 @@ export default function AppHeader({
           aria-label="StudyPack home"
           className="-m-1 rounded-xl p-1 transition hover:opacity-85"
         >
-          <Logo />
+          <Logo compact={showNew} />
         </button>
 
         {showTabs && (
@@ -76,7 +80,7 @@ export default function AppHeader({
                     disabled={locked}
                     title={locked ? 'Load a study guide to unlock this' : undefined}
                     onClick={() => onNavigate(tab.id)}
-                    className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-40 md:px-4 lg:px-2.5 xl:px-4 ${
+                    className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-40 md:px-4 lg:px-2.5 ${
                       active
                         ? 'bg-white text-stone-900 shadow-card ring-1 ring-stone-200/80'
                         : 'text-stone-600 hover:text-stone-900'
@@ -87,11 +91,11 @@ export default function AppHeader({
                       strokeWidth={2.25}
                       aria-hidden
                     />
-                    <span className="sm:hidden lg:inline xl:hidden">{tab.short}</span>
-                    <span className="hidden sm:inline lg:hidden xl:inline">{tab.label}</span>
+                    <span className="sm:hidden lg:inline">{tab.short}</span>
+                    <span className="hidden sm:inline lg:hidden">{tab.label}</span>
                     {guide && tab.count !== undefined && (
                       <span
-                        className={`hidden rounded-md px-1.5 py-0.5 text-[11px] leading-none font-bold tabular-nums sm:inline ${tab.alert ? '' : 'lg:hidden xl:inline'} ${
+                        className={`hidden rounded-md px-1.5 py-0.5 text-[11px] leading-none font-bold tabular-nums sm:inline ${tab.alert ? '' : 'lg:hidden'} ${
                           tab.alert ? 'bg-rose-100 text-rose-700' : active ? 'bg-brand-100 text-brand-700' : 'bg-stone-200/70 text-stone-600'
                         }`}
                         title={tab.alert ? `${tab.count} weak topic${tab.count === 1 ? '' : 's'}` : undefined}
@@ -143,12 +147,10 @@ export default function AppHeader({
               </span>
             )}
           </button>
-          {!['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve'].includes(view) && (
-            <>
-              <Button size="sm" icon={Plus} onClick={onReset}>
-                New
-              </Button>
-            </>
+          {showNew && (
+            <Button size="sm" icon={Plus} onClick={onReset}>
+              New
+            </Button>
           )}
           <ThemeToggle />
           {showSignIn && <AccountMenu user={user} onSignOut={onSignOut} billing={billing} onOpenPlans={() => onNavigate('plans')} onOpenStats={() => onNavigate('stats')} />}
