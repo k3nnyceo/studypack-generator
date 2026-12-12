@@ -3,7 +3,9 @@ import { useEffect } from 'react'
 
 // A short-lived message pinned to the bottom of the screen, with an optional
 // action such as "Undo". `toast` is { id, message, tone, action?: { label, onClick } }.
-export default function Toast({ toast, onDismiss }) {
+// `clearOfChat`: the Ask Neo chat is open, so keep off its message box (top of the
+// screen on phones and tablets, left of the side panel on desktop).
+export default function Toast({ toast, onDismiss, clearOfChat = false }) {
   useEffect(() => {
     if (!toast) return
     const timer = setTimeout(onDismiss, toast.action ? 7000 : 3500)
@@ -14,7 +16,13 @@ export default function Toast({ toast, onDismiss }) {
   const Icon = toast.tone === 'error' ? TriangleAlert : CircleCheck
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 md:bottom-6">
+    <div
+      className={`pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4 ${
+        clearOfChat
+          ? 'top-[calc(0.75rem+env(safe-area-inset-top))] lg:top-auto lg:bottom-6 lg:pr-[27rem]'
+          : 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6'
+      }`}
+    >
       <div
         key={toast.id}
         role={toast.tone === 'error' ? 'alert' : 'status'}

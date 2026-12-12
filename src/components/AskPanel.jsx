@@ -108,7 +108,7 @@ export default function AskPanel({ guide, source, packKey, library, initialQuest
     <aside
       role="dialog"
       aria-label={library ? 'Ask Neo about your library' : 'Ask Neo about this pack'}
-      className="animate-sheet-up fixed inset-x-0 bottom-0 z-40 flex h-[82dvh] flex-col overflow-hidden rounded-t-3xl bg-white shadow-elevated ring-1 ring-stone-200 lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[26rem] lg:rounded-none lg:rounded-l-3xl"
+      className="animate-sheet-up fixed inset-x-0 bottom-0 z-40 flex h-[82dvh] flex-col overflow-hidden rounded-t-3xl bg-white shadow-elevated ring-1 ring-stone-200 lg:top-[var(--header-h,4.25rem)] lg:right-0 lg:bottom-0 lg:left-auto lg:h-auto lg:w-[26rem] lg:rounded-none lg:rounded-tl-3xl"
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-stone-100 px-4 py-3">
         <NeoAvatar className="size-9 text-base" />

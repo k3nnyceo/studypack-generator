@@ -1,4 +1,5 @@
 import { BookOpen, FileText, Layers, Library, ListChecks, Moon, Network, PenLine, Plus, Sun, Timer, TrendingUp } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { clock } from '../lib/focus.js'
 import { useTheme } from '../lib/theme.js'
 import AccountMenu from './AccountMenu.jsx'
@@ -35,9 +36,20 @@ export default function AppHeader({
     { id: 'progress', label: 'Progress', short: 'Topics', icon: TrendingUp, count: counts.weak || undefined, alert: true },
   ].filter(Boolean)
 
+  // Publish the bar's height as --header-h so side panels (Ask Neo on desktop) can sit below it.
+  const bar = useRef(null)
+  useEffect(() => {
+    const el = bar.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const root = document.documentElement
+    const observer = new ResizeObserver(() => root.style.setProperty('--header-h', `${el.offsetHeight}px`))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
   return (
-    <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/75 backdrop-blur-xl backdrop-saturate-150">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
+    <header ref={bar} className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/75 backdrop-blur-xl backdrop-saturate-150">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 xl:gap-x-6 px-4 py-3 sm:px-6">
         <button
           type="button"
           onClick={() => onNavigate('home')}
@@ -50,9 +62,9 @@ export default function AppHeader({
         {showTabs && (
           <nav
             aria-label="Study views"
-            className="order-last w-full md:order-none md:mx-auto md:w-auto"
+            className="order-last w-full lg:order-none lg:mx-auto lg:w-auto"
           >
-            <div role="tablist" className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-stone-100 p-1 ring-1 ring-stone-200/60 md:inline-grid md:auto-cols-auto">
+            <div role="tablist" className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-stone-100 p-1 ring-1 ring-stone-200/60 lg:inline-grid lg:auto-cols-auto">
               {tabs.map((tab) => {
                 const locked = tab.id !== 'notes' && !guide
                 const active = view === tab.id
@@ -64,7 +76,7 @@ export default function AppHeader({
                     disabled={locked}
                     title={locked ? 'Load a study guide to unlock this' : undefined}
                     onClick={() => onNavigate(tab.id)}
-                    className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-40 md:px-4 ${
+                    className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-40 md:px-4 lg:px-2.5 xl:px-4 ${
                       active
                         ? 'bg-white text-stone-900 shadow-card ring-1 ring-stone-200/80'
                         : 'text-stone-600 hover:text-stone-900'
@@ -75,11 +87,11 @@ export default function AppHeader({
                       strokeWidth={2.25}
                       aria-hidden
                     />
-                    <span className="sm:hidden">{tab.short}</span>
-                    <span className="hidden sm:inline">{tab.label}</span>
+                    <span className="sm:hidden lg:inline xl:hidden">{tab.short}</span>
+                    <span className="hidden sm:inline lg:hidden xl:inline">{tab.label}</span>
                     {guide && tab.count !== undefined && (
                       <span
-                        className={`hidden rounded-md px-1.5 py-0.5 text-[11px] leading-none font-bold tabular-nums sm:inline ${
+                        className={`hidden rounded-md px-1.5 py-0.5 text-[11px] leading-none font-bold tabular-nums sm:inline ${tab.alert ? '' : 'lg:hidden xl:inline'} ${
                           tab.alert ? 'bg-rose-100 text-rose-700' : active ? 'bg-brand-100 text-brand-700' : 'bg-stone-200/70 text-stone-600'
                         }`}
                         title={tab.alert ? `${tab.count} weak topic${tab.count === 1 ? '' : 's'}` : undefined}
@@ -111,7 +123,7 @@ export default function AppHeader({
             }`}
           >
             <Timer className="size-4" strokeWidth={2.25} aria-hidden />
-            {focusTimer ? <span className="tabular-nums">{focusTimer.paused ? 'Paused' : clock(focusTimer.remainingMs)}</span> : 'Today'}
+            {focusTimer ? <span className="tabular-nums">{focusTimer.paused ? 'Paused' : clock(focusTimer.remainingMs)}</span> : <span className={showTabs ? 'sr-only xl:not-sr-only' : undefined}>Today</span>}
           </button>
           <button
             type="button"
@@ -124,7 +136,7 @@ export default function AppHeader({
             }`}
           >
             <Library className="size-4" strokeWidth={2.25} aria-hidden />
-            Library
+            <span className={showTabs ? 'sr-only xl:not-sr-only' : undefined}>Library</span>
             {libraryCount > 0 && (
               <span className="rounded-md bg-stone-200/70 px-1.5 py-0.5 text-[11px] leading-none font-bold text-stone-600 tabular-nums">
                 {libraryCount}

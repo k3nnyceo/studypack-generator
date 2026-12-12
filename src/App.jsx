@@ -1364,7 +1364,11 @@ export default function App() {
 
       <BottomNav view={view} onNavigate={navigate} focusTimer={focus.timerState} dueTotal={due.total} />
 
-      <Toast toast={toast} onDismiss={dismissToast} />
+      <Toast
+        toast={toast}
+        onDismiss={dismissToast}
+        clearOfChat={AI_GENERATION_ENABLED && ((isStudyView && askOpen) || (view === 'library' && libraryAskOpen))}
+      />
     </div>
   )
 }
