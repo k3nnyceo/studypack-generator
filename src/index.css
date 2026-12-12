@@ -350,6 +350,29 @@ html.dark {
   animation: pop-bounce 480ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
+/* Bottom sheets (src/components/BottomSheet.jsx): slide up over a fading backdrop. */
+.sheet-up {
+  animation: sheet-up 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sheet-fade {
+  animation: sheet-fade 240ms ease-out;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (min-width: 640px) {
+  .sheet-up {
+    animation: page-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
 /* Skeleton placeholders (src/components/ui.jsx): a grey shape with a soft shimmer. */
 .skeleton {
   position: relative;
@@ -380,7 +403,9 @@ html.dark .skeleton::after {
   .animate-shake,
   .animate-score-ring,
   .pop-in,
-  .skeleton::after {
+  .skeleton::after,
+  .sheet-up,
+  .sheet-fade {
     animation: none;
   }
 }
@@ -392,7 +417,9 @@ html[data-calm] .animate-card-prev,
 html[data-calm] .animate-shake,
 html[data-calm] .animate-score-ring,
 html[data-calm] .pop-in,
-html[data-calm] .skeleton::after {
+html[data-calm] .skeleton::after,
+html[data-calm] .sheet-up,
+html[data-calm] .sheet-fade {
   animation: none;
 }
 html[data-calm] .motion-reduce\:transition-none {

@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-bottom-sheets',
+    title: 'Menus your thumb can reach',
+    body: 'On phones, your account menu and sign-in now slide up from the bottom of the screen. Swipe down to close them.',
+  },
+  {
     id: '2026-12-feel-settings',
     title: 'Turn off the buzz or the animations',
     body: 'Studying somewhere quiet? Turn off vibration, the pops and the page slides on the Me screen. Your choice stays on this phone.',

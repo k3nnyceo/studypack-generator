@@ -1,5 +1,6 @@
 import { BarChart3, Gauge, Gift, KeyRound, LogIn, LogOut, MessagesSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import BottomSheet from './BottomSheet.jsx'
 import { DISCORD_URL, X_URL } from '../config.js'
 import { MIN_PASSWORD, setAccountPassword, useEmailSignIn } from '../lib/auth.js'
 import GoogleButton from './GoogleButton.jsx'
@@ -11,21 +12,23 @@ import { Badge, Button } from './ui.jsx'
 // The top bar's account control. Signed out: Google's sign-in button (just
 // the "G" on phones, where the bar is tight), or, when email codes are on, a
 // Sign in button opening both ways. Signed in: the student's avatar, which
-// opens a small menu with their plan, usage, and Sign out.
+// opens a small menu with their plan, usage, and Sign out. On phones the menu
+// and the sign-in box open as a bottom sheet instead (BottomSheet.jsx).
 export default function AccountMenu({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
   const wide = useMediaQuery('(min-width: 640px)')
   const emailEnabled = useEmailSignIn()
-  if (!user && emailEnabled) return <SignInMenu />
+  if (!user && emailEnabled) return <SignInMenu wide={wide} />
   if (!user) return wide ? <GoogleButton size="medium" text="signin" /> : <GoogleButton size="medium" type="icon" />
-  return <SignedIn user={user} onSignOut={onSignOut} billing={billing} onOpenPlans={onOpenPlans} onOpenStats={onOpenStats} />
+  return <SignedIn wide={wide} user={user} onSignOut={onSignOut} billing={billing} onOpenPlans={onOpenPlans} onOpenStats={onOpenStats} />
 }
 
-// Closes the menu on a click outside it or Escape.
-function usePopover() {
+// Closes the menu on a click outside it or Escape. Not for the bottom sheet,
+// which is outside `ref` and closes itself.
+function usePopover(enabled = true) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
-    if (!open) return
+    if (!open || !enabled) return
     const onPointer = (e) => !ref.current?.contains(e.target) && setOpen(false)
     const onKey = (e) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', onPointer)
@@ -34,12 +37,34 @@ function usePopover() {
       document.removeEventListener('pointerdown', onPointer)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, enabled])
   return { open, setOpen, ref }
 }
 
-function SignInMenu() {
-  const { open, setOpen, ref } = usePopover()
+// The dropdown under the button on wide screens; a bottom sheet on phones.
+function Popup({ wide, label, role = 'dialog', onClose, className = '', children }) {
+  if (!wide) {
+    return (
+      <BottomSheet onClose={onClose} label={label}>
+        <div role={role === 'dialog' ? undefined : role} aria-label={role === 'dialog' ? undefined : label}>
+          {children}
+        </div>
+      </BottomSheet>
+    )
+  }
+  return (
+    <div
+      role={role}
+      aria-label={label}
+      className={`animate-page-in absolute right-0 z-40 mt-2 max-w-[calc(100vw-2rem)] rounded-2xl bg-white shadow-elevated ring-1 ring-stone-200 ${className}`}
+    >
+      {children}
+    </div>
+  )
+}
+
+function SignInMenu({ wide }) {
+  const { open, setOpen, ref } = usePopover(wide)
   return (
     <div ref={ref} className="relative">
       <button
@@ -52,23 +77,19 @@ function SignInMenu() {
         Sign in
       </button>
       {open && (
-        <div
-          role="dialog"
-          aria-label="Sign in"
-          className="animate-page-in absolute right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-white p-5 shadow-elevated ring-1 ring-stone-200"
-        >
+        <Popup wide={wide} label="Sign in" onClose={() => setOpen(false)} className="w-80 p-5">
           <p className="mb-1 font-semibold text-stone-900">Sign in to StudyPack</p>
           <p className="mb-4 text-sm text-stone-500">It’s free. Your packs follow you to every device.</p>
           <SignIn className="max-w-none" />
-        </div>
+        </Popup>
       )}
     </div>
   )
 }
 
-function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
+function SignedIn({ wide, user, onSignOut, billing, onOpenPlans, onOpenStats }) {
   const planName = billing?.plans?.find((p) => p.id === billing.plan)?.name
-  const { open, setOpen, ref } = usePopover()
+  const { open, setOpen, ref } = usePopover(wide)
   const emailEnabled = useEmailSignIn()
 
   return (
@@ -84,10 +105,7 @@ function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
         <Avatar user={user} />
       </button>
       {open && (
-        <div
-          role="menu"
-          className="animate-page-in absolute right-0 z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white p-2 shadow-elevated ring-1 ring-stone-200"
-        >
+        <Popup wide={wide} label="Account" role="menu" onClose={() => setOpen(false)} className="w-72 p-2">
           <div className="px-3 py-2">
             <div className="flex items-center justify-between gap-2">
               {user.name && <p className="truncate font-semibold text-stone-900">{user.name}</p>}
@@ -107,7 +125,7 @@ function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
               setOpen(false)
               onOpenPlans()
             }}
-            className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-stone-100"
+            className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-[15px] font-semibold sm:py-2 sm:text-sm text-stone-700 transition hover:bg-stone-100"
           >
             <Gauge className="size-4" strokeWidth={2.25} aria-hidden />
             {billing?.plan === 'free' ? 'Upgrade plan' : 'Plans & usage'}
@@ -121,7 +139,7 @@ function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
               // The invite card is on the plans page.
               setTimeout(() => document.getElementById('invite')?.scrollIntoView({ behavior: 'smooth' }), 400)
             }}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-stone-100"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-[15px] font-semibold sm:py-2 sm:text-sm text-stone-700 transition hover:bg-stone-100"
           >
             <Gift className="size-4" strokeWidth={2.25} aria-hidden />
             Invite friends, get free days
@@ -133,7 +151,7 @@ function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setOpen(false)}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-stone-100"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-[15px] font-semibold sm:py-2 sm:text-sm text-stone-700 transition hover:bg-stone-100"
             >
               <MessagesSquare className="size-4" strokeWidth={2.25} aria-hidden />
               Join our Discord
@@ -146,7 +164,7 @@ function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setOpen(false)}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-stone-100"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-[15px] font-semibold sm:py-2 sm:text-sm text-stone-700 transition hover:bg-stone-100"
           >
             <XLogo className="size-3.5" />
             Follow us on X
@@ -159,7 +177,7 @@ function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
                 setOpen(false)
                 onOpenStats()
               }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-stone-100"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-[15px] font-semibold sm:py-2 sm:text-sm text-stone-700 transition hover:bg-stone-100"
             >
               <BarChart3 className="size-4" strokeWidth={2.25} aria-hidden />
               Sales, referrals & reviews
@@ -172,12 +190,12 @@ function SignedIn({ user, onSignOut, billing, onOpenPlans, onOpenStats }) {
               setOpen(false)
               onSignOut()
             }}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-stone-100"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-[15px] font-semibold sm:py-2 sm:text-sm text-stone-700 transition hover:bg-stone-100"
           >
             <LogOut className="size-4" strokeWidth={2.25} aria-hidden />
             Sign out
           </button>
-        </div>
+        </Popup>
       )}
     </div>
   )
@@ -218,7 +236,7 @@ function PasswordItem({ hasPassword }) {
           setOpen(true)
           setState('')
         }}
-        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-stone-700 transition hover:bg-stone-100"
+        className="flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-[15px] font-semibold sm:py-2 sm:text-sm text-stone-700 transition hover:bg-stone-100"
       >
         <KeyRound className="size-4" strokeWidth={2.25} aria-hidden />
         {state === 'saved' ? 'Password saved' : hasPassword ? 'Change password' : 'Set a password'}

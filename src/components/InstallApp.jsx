@@ -1,5 +1,6 @@
 import { Download, EllipsisVertical, Share, SquarePlus, Smartphone, WifiOff, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import BottomSheet from './BottomSheet.jsx'
 import { promptInstall, useInstallMode } from '../lib/install.js'
 import { Button } from './ui.jsx'
 
@@ -121,29 +122,14 @@ const STEPS = {
 
 // A small dialog with the steps for this phone.
 function InstallHelp({ mode, onClose }) {
-  const closeRef = useRef(null)
-  useEffect(() => {
-    closeRef.current?.focus()
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   const steps = STEPS[mode] ?? STEPS.android
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-950/40 p-0 sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="install-help-heading"
-        className="animate-page-in w-full max-w-sm rounded-t-3xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-left shadow-elevated sm:rounded-3xl"
-      >
+    <BottomSheet onClose={onClose} labelledBy="install-help-heading" className="sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
           <h2 id="install-help-heading" className="text-lg font-bold text-stone-900">
             {mode === 'in-app' ? 'Open in your browser first' : 'Install StudyPack'}
           </h2>
           <button
-            ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label="Close"
@@ -168,7 +154,6 @@ function InstallHelp({ mode, onClose }) {
           <WifiOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           Once installed, packs you’ve opened work without data, and StudyPack shows up when you share a PDF from WhatsApp.
         </p>
-      </div>
-    </div>
+    </BottomSheet>
   )
 }
