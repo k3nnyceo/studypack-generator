@@ -1,7 +1,8 @@
-import { Check, ChevronDown, ChevronRight, Download, MessagesSquare, NotebookPen, Play, X } from 'lucide-react'
+import { BookOpen, CalendarClock, Check, ChevronDown, ChevronRight, Download, MessagesSquare, NotebookPen, Play, Search, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { DISCORD_URL, X_URL } from '../config.js'
-import { browseBank } from '../lib/paperBank.js'
+import { browseBank, findPapers } from '../lib/paperBank.js'
+import { countdownText, examCards, examDate } from '../lib/examPlan.js'
 import { buildFlashcards } from '../lib/flashcards.js'
 import { courseCode, coverColors, withoutCode, defaultLevel, firstName, greeting, hide, levelsIn, papersAt, readHidden } from '../lib/homeFeed.js'
 import { readSolved } from '../lib/pastQuestions.js'
@@ -109,6 +110,122 @@ export default function HomeFeed({ entries, online, onOpenPack, onViewLibrary, o
 
       <WithInstall>{(install) => <Actions install={install} hidden={hidden} onClose={close} />}</WithInstall>
     </div>
+  )
+}
+
+// "Exams coming up": the soonest three, counted down, each with a past paper
+// for that course from the bank and the student's pack for it. With no exam
+// dates yet, a card (which can be closed) asks for them. `exams` are
+// upcomingExams() from src/lib/examPlan.js.
+export function HomeExams({ exams, entries, online, onOpenPack, onOpenPaper, onOpenBank, onPlan, className = '' }) {
+  const [papersByCourse, setPapersByCourse] = useState({})
+  const [hidden, setHidden] = useState(readHidden)
+  const cards = examCards({ exams, entries, papersByCourse })
+  const codes = cards.map((c) => c.code).join('|')
+
+  useEffect(() => {
+    if (!online || !codes) return
+    let live = true
+    for (const code of codes.split('|')) {
+      findPapers(code)
+        .then((data) => live && setPapersByCourse((all) => ({ ...all, [code]: (data?.papers ?? []).filter((p) => p.count > 0) })))
+        .catch(() => {})
+    }
+    return () => {
+      live = false
+    }
+  }, [online, codes])
+
+  if (!cards.length) {
+    if (hidden.includes('exam-dates')) return null
+    return (
+      <div className={`card flex items-center gap-3 p-3 ${className}`}>
+        <button type="button" onClick={onPlan} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+            <CalendarClock className="size-5" aria-hidden />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-semibold text-stone-900">Got exams coming up?</span>
+            <span className="block text-sm text-stone-500">Add the dates for a countdown and a daily plan</span>
+          </span>
+        </button>
+        <button type="button" onClick={() => setHidden(hide('exam-dates'))} className="rounded-full p-2 text-stone-400 transition hover:bg-stone-100 hover:text-stone-600">
+          <X className="size-4" aria-hidden />
+          <span className="sr-only">Close</span>
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <section aria-labelledby="home-exams" className={`space-y-3 ${className}`}>
+      <div className="flex items-end justify-between gap-3">
+        <h2 id="home-exams" className="text-lg font-extrabold tracking-tight text-stone-900">
+          Exams coming up
+        </h2>
+        <SeeAll onClick={onPlan} label="Your plan" />
+      </div>
+      <ul className="space-y-3">
+        {cards.map((exam) => {
+          const [from, to] = coverColors(exam.code)
+          const soon = exam.daysLeft <= 3
+          const big = exam.daysLeft <= 1 ? countdownText(exam.daysLeft) : exam.daysLeft
+          const name = exam.course.replace(/^\s*[A-Za-z]{2,4}\s?\d{3}[A-Za-z]?\s*[—–:-]?\s*/, '').trim()
+          return (
+            <li key={exam.id} className="card p-3">
+              <div className="flex items-center gap-3">
+                <span
+                  className="flex size-14 shrink-0 items-end overflow-hidden rounded-xl p-2 text-sm leading-none font-extrabold text-white"
+                  style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
+                  aria-hidden
+                >
+                  {exam.code}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold text-stone-900">{name || exam.code}</span>
+                  <span className="block text-sm text-stone-500">Exam on {examDate(exam.date)}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className={`block leading-none font-extrabold tracking-tight ${soon ? 'text-rose-600' : 'text-brand-700'} ${typeof big === 'number' ? 'text-3xl' : 'text-lg'}`}>
+                    {big}
+                  </span>
+                  {typeof big === 'number' && <span className="mt-1 block text-xs text-stone-500">days left</span>}
+                </span>
+              </div>
+              <div className={`mt-3 grid gap-2 ${exam.pack ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                {exam.paper ? (
+                  <ExamAction icon={NotebookPen} onClick={() => onOpenPaper(exam.paper.id)}>
+                    Practise a paper
+                  </ExamAction>
+                ) : (
+                  <ExamAction icon={Search} onClick={onOpenBank}>
+                    Find past questions
+                  </ExamAction>
+                )}
+                {exam.pack && (
+                  <ExamAction icon={BookOpen} onClick={() => onOpenPack(exam.pack)}>
+                    Open your pack
+                  </ExamAction>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+function ExamAction({ icon: Icon, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-stone-100 px-3 text-sm font-semibold text-stone-800 transition hover:bg-brand-50 hover:text-brand-700"
+    >
+      <Icon className="size-4" aria-hidden />
+      {children}
+    </button>
   )
 }
 

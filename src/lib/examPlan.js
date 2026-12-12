@@ -134,3 +134,23 @@ export function useExamPlan(now) {
     },
   }
 }
+
+// The home screen's "Exams coming up" (src/components/HomeFeed.jsx): the
+// soonest few, each with a pack for that course and a paper to practise from
+// the bank (`papersByCourse`: { [course code]: [paper summary] }). A real past
+// paper comes before a practice one.
+export function examCards({ exams, entries = [], papersByCourse = {}, limit = 3 }) {
+  return exams.slice(0, limit).map((exam) => {
+    const code = examLabel(exam.course)
+    const papers = papersByCourse[code] ?? []
+    const paper = papers.find((p) => !p.practice) ?? papers[0] ?? null
+    const pack = entries.find((entry) => sameCourse(entry.course, exam.course) || sameCourse(entry.title, exam.course)) ?? null
+    return { ...exam, code, paper, pack }
+  })
+}
+
+export const countdownText = (daysLeft) => (daysLeft === 0 ? 'Today' : daysLeft === 1 ? 'Tomorrow' : `${daysLeft} days`)
+
+// 'YYYY-MM-DD' -> 'Thu 18 Dec' (a date, so no time zone shifts it).
+export const examDate = (date) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)).replace(',', '')

@@ -23,7 +23,7 @@ import Today, { TodayStrip } from './components/Today.jsx'
 import BottomNav from './components/BottomNav.jsx'
 import WhatsNew from './components/WhatsNew.jsx'
 import GettingStarted from './components/GettingStarted.jsx'
-import HomeFeed, { HomeGreeting, HomePickUp } from './components/HomeFeed.jsx'
+import HomeFeed, { HomeExams, HomeGreeting, HomePickUp } from './components/HomeFeed.jsx'
 import { checklist, readStart, saveStart } from './lib/gettingStarted.js'
 import Reminders from './components/Reminders.jsx'
 import WeeklyEmail from './components/WeeklyEmail.jsx'
@@ -837,6 +837,27 @@ export default function App() {
               onOpenPaper={(id) => {
                 setPaperLink(id)
                 navigate('solve')
+              }}
+              className="mb-6"
+            />
+          )}
+          {view === 'home' && auth.user && (
+            <HomeExams
+              exams={exams}
+              entries={library.entries}
+              online={online}
+              onOpenPack={openFromLibrary}
+              onOpenPaper={(id) => {
+                setPaperLink(id)
+                navigate('solve')
+              }}
+              onOpenBank={() => {
+                navigate('solve')
+                scrollWhenShown('#bank-heading')
+              }}
+              onPlan={() => {
+                navigate('today')
+                scrollWhenShown('#exam-plan')
               }}
               className="mb-6"
             />

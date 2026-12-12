@@ -15,7 +15,7 @@ export default function ExamPlan({ exams, tasks, done, courses, today, onAddExam
   return (
     <section className="card overflow-hidden" aria-labelledby="exam-plan">
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 sm:px-6">
-        <h2 id="exam-plan" className="flex items-center gap-2 text-sm font-semibold tracking-[0.08em] text-stone-500 uppercase">
+        <h2 id="exam-plan" className="flex scroll-mt-24 items-center gap-2 text-sm font-semibold tracking-[0.08em] text-stone-500 uppercase">
           <CalendarClock className="size-4 text-brand-600" aria-hidden />
           Exams
         </h2>

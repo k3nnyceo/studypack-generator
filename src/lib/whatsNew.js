@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-home-exams',
+    title: 'Your exams, counted down on home',
+    body: 'Add your exam dates on the Today screen and home shows how many days are left for each, with a past paper to practise and your pack for that course one tap away.',
+  },
+  {
     id: '2026-12-paper-score-share',
     title: 'Show off your paper score',
     body: 'Mark every answer in a past paper Got it or Missed it and your score appears, with buttons to post it on X or send it on WhatsApp. Friends who tap it land on the same paper.',

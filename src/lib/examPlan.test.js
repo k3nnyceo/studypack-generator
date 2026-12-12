@@ -2,7 +2,7 @@
 // Exam countdown and the daily plan (src/lib/examPlan.js).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { dailyPlan, daysUntil, readPlan, sameCourse, upcomingExams, withoutOldDays } from './examPlan.js'
+import { countdownText, dailyPlan, daysUntil, examCards, examDate, readPlan, sameCourse, upcomingExams, withoutOldDays } from './examPlan.js'
 
 const TODAY = '2026-11-20'
 const pack = (id, course, topic = id) => ({ id, course, topic })
@@ -69,4 +69,31 @@ test('saved plans are read safely and only today’s ticks are kept', () => {
   assert.deepEqual(readPlan({ getItem: () => 'nope' }), { exams: [], removed: [], done: {} })
   assert.deepEqual(readPlan({ getItem: () => JSON.stringify({ exams: [{ id: 'a' }] }) }), { exams: [{ id: 'a' }], removed: [], done: {} })
   assert.deepEqual(withoutOldDays({ '2026-11-19': ['a'], [TODAY]: ['b'] }, TODAY), { [TODAY]: ['b'] })
+})
+
+test('home: the soonest exams, each with its pack and a paper (a real one first)', () => {
+  const exams = upcomingExams(
+    [
+      { id: 'a', course: 'CHM 102', date: '2026-12-20' },
+      { id: 'b', course: 'mth101 Elementary Maths', date: '2026-12-13' },
+      { id: 'c', course: 'GST 111', date: '2027-01-30' },
+      { id: 'd', course: 'PHY 108', date: '2027-02-01' },
+    ],
+    '2026-12-12',
+  )
+  const entries = [{ id: 'p1', course: 'CHM 102 General Chemistry', title: 'Gases' }]
+  const papersByCourse = { 'CHM 102': [{ id: 'x1', practice: true }, { id: 'x2' }], 'MTH 101': [{ id: 'y1', practice: true }] }
+  const cards = examCards({ exams, entries, papersByCourse })
+  assert.deepEqual(
+    cards.map((c) => [c.code, c.daysLeft, c.pack?.id ?? null, c.paper?.id ?? null]),
+    [
+      ['MTH 101', 1, null, 'y1'],
+      ['CHM 102', 8, 'p1', 'x2'],
+      ['GST 111', 49, null, null],
+    ],
+  )
+  assert.equal(countdownText(0), 'Today')
+  assert.equal(countdownText(1), 'Tomorrow')
+  assert.equal(countdownText(8), '8 days')
+  assert.equal(examDate('2026-12-20'), 'Sun 20 Dec')
 })
