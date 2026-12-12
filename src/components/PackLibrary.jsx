@@ -1,7 +1,8 @@
 import { BadgeCheck, BookMarked, Check, Loader2, Plus, Search, Share2, Sparkles, Trash2, TriangleAlert, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { formatResetTime } from '../lib/billing.js'
-import { departmentOf, groupByDepartment } from '../lib/departments.js'
+import { groupByDepartment } from '../lib/departments.js'
+import { matchPacks, nearPacks, popularPacks } from '../lib/packSearch.js'
 import { packLabel, packMessage, shareUrl } from '../lib/shareLinks.js'
 import ShareMenu from './ShareMenu.jsx'
 import SignIn from './SignIn.jsx'
@@ -25,18 +26,13 @@ export default function PackLibrary({
   canUpgrade,
   highlightId = null,
   inviteCode = null,
+  onNewPack,
 }) {
   const [query, setQuery] = useState('')
   const [sharingId, setSharingId] = useState(null)
   const highlighted = highlightId ? shared?.packs?.find((p) => p.id === highlightId) : null
 
-  const groups = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const packs = (shared?.packs ?? []).filter(
-      (p) => !q || [p.title, p.course, p.topic, departmentOf(p.course)].some((field) => field?.toLowerCase().includes(q)),
-    )
-    return groupByDepartment(packs)
-  }, [shared, query])
+  const groups = useMemo(() => groupByDepartment(matchPacks(shared?.packs ?? [], query)), [shared, query])
 
   const allowance = shared?.allowance
   const left = allowance ? Math.max(0, allowance.limit - allowance.used) : null
@@ -108,10 +104,10 @@ export default function PackLibrary({
           <SkeletonLine className="h-3.5 w-48" />
           <SkeletonCards count={6} label="Loading the Pack library" />
         </section>
+      ) : groups.length === 0 && query.trim() ? (
+        <NoMatches query={query.trim()} packs={shared.packs ?? []} onPick={setQuery} onClear={() => setQuery('')} onNewPack={onNewPack} />
       ) : groups.length === 0 ? (
-        <div className="card px-6 py-14 text-center text-stone-500">
-          {query ? 'No packs match that search.' : 'No packs yet. Share one from your library to start it off.'}
-        </div>
+        <div className="card px-6 py-14 text-center text-stone-500">No packs yet. Share one from your library to start it off.</div>
       ) : (
         groups.map((group) => (
           <section key={group.department} aria-label={group.department}>
@@ -204,6 +200,59 @@ export default function PackLibrary({
           </section>
         ))
       )}
+    </div>
+  )
+}
+
+// A search that found nothing: the closest packs (or popular ones), and a way
+// to make the pack from your own notes.
+function NoMatches({ query, packs, onPick, onClear, onNewPack }) {
+  const near = nearPacks(packs, query)
+  const list = near.length ? near : popularPacks(packs)
+  return (
+    <div className="card space-y-5 p-5" role="status">
+      <div>
+        <p className="font-semibold text-stone-900">No packs for “{query}” yet</p>
+        <p className="mt-1 text-sm text-stone-500">Check the course code, or try the topic instead, like “thermodynamics”.</p>
+      </div>
+      {list.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">{near.length ? 'Closest matches' : 'Popular packs'}</p>
+          <ul className="space-y-2">
+            {list.map((pack) => (
+              <li key={pack.id}>
+                <button
+                  type="button"
+                  onClick={() => onPick(packLabel({ course: pack.course, title: pack.topic }))}
+                  className="flex w-full items-center gap-3 rounded-xl bg-stone-50 p-3 text-left ring-1 ring-stone-200 transition hover:bg-brand-50 hover:ring-brand-200"
+                >
+                  <BookMarked className="size-5 shrink-0 text-brand-500" strokeWidth={2} aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-stone-900">{packLabel({ course: pack.course, title: pack.topic })}</span>
+                    <span className="block truncate text-xs text-stone-500">{pack.topic}</span>
+                  </span>
+                  {pack.verified && <BadgeCheck className="size-4 shrink-0 text-brand-600" aria-label="Verified" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="space-y-3 rounded-xl bg-brand-50 p-4 ring-1 ring-brand-100">
+        <p className="text-sm text-brand-900">
+          Have the notes or slides for {query}? Upload them and StudyPack builds the guide, flashcards and quiz for you.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {onNewPack && (
+            <Button size="sm" variant="primary" icon={Sparkles} onClick={onNewPack}>
+              Make a pack from my notes
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={onClear}>
+            Clear search
+          </Button>
+        </div>
+      </div>
     </div>
   )
 }

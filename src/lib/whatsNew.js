@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-pack-search',
+    title: 'Pack search that understands course codes',
+    body: 'Search CHM101, chm 101 or CHEM 101 and get the same packs. If there is no pack for your course yet, you see the closest ones and can make your own from your notes.',
+    cta: { label: 'Search the packs', view: 'explore' },
+  },
+  {
     id: '2026-12-skeletons',
     title: 'Faster-feeling loading',
     body: 'On slow data, the past-paper bank, the Pack library and opening a paper now show the page taking shape instead of a spinning wheel.',

@@ -1088,6 +1088,7 @@ export default function App() {
               onRemove={removeFromShared}
               highlightId={pendingPack}
               inviteCode={inviteCode}
+              onNewPack={reset}
               onOpenPlans={() => navigate('plans')}
               canUpgrade={Boolean(billing.billing?.paymentsEnabled) && billing.billing?.plan !== 'max'}
             />
