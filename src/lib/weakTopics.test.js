@@ -2,7 +2,7 @@
 // "Your weak topics" (src/lib/weakTopics.js).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { allWeakTopics, loadMissedPapers, quizWeakTopics, weakTopics } from './weakTopics.js'
+import { allWeakTopics, eveFocus, loadMissedPapers, quizWeakTopics, weakTopics } from './weakTopics.js'
 
 const chm = {
   course: 'CHM 102',
@@ -87,4 +87,20 @@ test('quiz topics: modules with questions last answered wrong, from packs still 
     ],
     'most missed first; level, the more recent',
   )
+})
+
+test('exam eve: that course\'s weakest topics and the one thing to do now', () => {
+  const quiz = { course: 'PHY 102', topic: 'Coulomb’s law', missed: 2, quiz: true, entry: { id: 'e1' }, moduleIndex: 0 }
+  const paper = { course: 'PHY 102', topic: 'Fields', missed: 1, paperKey: 'bank:p1' }
+  const own = { course: 'CHM 102', topic: 'Gas laws', missed: 3, paperKey: 'own:x1' }
+  const exam = { code: 'PHY 102', paper: { id: 'p9' }, pack: { id: 'e1' } }
+  const focus = eveFocus(exam, [own, quiz, paper])
+  assert.deepEqual(focus.weak, [quiz, paper])
+  assert.deepEqual(focus.action, { kind: 'quiz', topic: quiz })
+  assert.equal(focus.label, 'Practise your weakest topic')
+  assert.deepEqual(eveFocus(exam, [paper]).action, { kind: 'paper', id: 'p1' })
+  assert.deepEqual(eveFocus({ code: 'CHM 102' }, [own]).action, { kind: 'paper', id: 'own:x1' })
+  assert.deepEqual(eveFocus(exam, []).action, { kind: 'paper', id: 'p9' })
+  assert.deepEqual(eveFocus({ code: 'GST 111', pack: { id: 'e2' } }, []).action, { kind: 'pack', entry: { id: 'e2' } })
+  assert.equal(eveFocus({ code: 'GST 111' }, []).action, null)
 })

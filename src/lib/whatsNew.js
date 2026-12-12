@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-exam-eve',
+    title: 'Exam tomorrow? Home has your last-minute plan',
+    body: 'The day before an exam, home leads with that course: your weak spots for it and one button to practise the weakest. Add your exam dates on the Today screen.',
+    cta: { label: 'Add exam dates', view: 'today' },
+  },
+  {
     id: '2026-12-weak-topics-quiz',
     title: 'Quiz mistakes count too',
     body: 'Your weak topics on the Today screen now include quiz questions you got wrong in your packs. Tap Practise it for a quick round on just that topic.',

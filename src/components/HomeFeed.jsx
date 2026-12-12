@@ -3,6 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { DISCORD_URL, X_URL } from '../config.js'
 import { browseBank, findPapers } from '../lib/paperBank.js'
 import { countdownText, examCards, examDate } from '../lib/examPlan.js'
+import { useWeakTopics } from '../lib/useWeakTopics.js'
+import { eveFocus } from '../lib/weakTopics.js'
 import { buildFlashcards } from '../lib/flashcards.js'
 import { courseCode, coverColors, withoutCode, defaultLevel, firstName, greeting, hide, levelsIn, papersAt, readHidden } from '../lib/homeFeed.js'
 import { readSolved } from '../lib/pastQuestions.js'
@@ -117,7 +119,7 @@ export default function HomeFeed({ entries, online, onOpenPack, onViewLibrary, o
 // for that course from the bank and the student's pack for it. With no exam
 // dates yet, a card (which can be closed) asks for them. `exams` are
 // upcomingExams() from src/lib/examPlan.js.
-export function HomeExams({ exams, entries, online, onOpenPack, onOpenPaper, onOpenBank, onPlan, className = '' }) {
+export function HomeExams({ exams, entries, online, onOpenPack, onOpenPaper, onOpenBank, onPlan, onPractiseTopic, className = '' }) {
   const [papersByCourse, setPapersByCourse] = useState({})
   const [hidden, setHidden] = useState(readHidden)
   const cards = examCards({ exams, entries, papersByCourse })
@@ -157,8 +159,10 @@ export function HomeExams({ exams, entries, online, onOpenPack, onOpenPaper, onO
     )
   }
 
+  const eve = cards[0]?.daysLeft <= 1 ? cards[0] : null
   return (
     <section aria-labelledby="home-exams" className={`space-y-3 ${className}`}>
+      {eve && <ExamEve exam={eve} entries={entries} online={online} onOpenPack={onOpenPack} onOpenPaper={onOpenPaper} onPractiseTopic={onPractiseTopic} />}
       <div className="flex items-end justify-between gap-3">
         <h2 id="home-exams" className="text-lg font-extrabold tracking-tight text-stone-900">
           Exams coming up
@@ -213,6 +217,52 @@ export function HomeExams({ exams, entries, online, onOpenPack, onOpenPaper, onO
         })}
       </ul>
     </section>
+  )
+}
+
+// The day before an exam (or on the day): a big card at the top of home with
+// that course's weak topics and one button for the most useful thing to do.
+function ExamEve({ exam, entries, online, onOpenPack, onOpenPaper, onPractiseTopic }) {
+  const topics = useWeakTopics({ entries, online })
+  const { weak, action, label } = eveFocus(exam, topics)
+  const [from, to] = coverColors(exam.code)
+  function go() {
+    if (action.kind === 'quiz') onPractiseTopic(action.topic.entry, action.topic.moduleIndex)
+    else if (action.kind === 'paper') onOpenPaper(action.id)
+    else onOpenPack(action.entry)
+  }
+  return (
+    <div className="relative overflow-hidden rounded-3xl p-5 text-white shadow-card" style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}>
+      <span className="absolute -top-10 -right-10 size-40 rounded-full bg-white/10" aria-hidden />
+      <p className="relative text-sm font-semibold text-white/85">Exam {exam.daysLeft === 0 ? 'today' : 'tomorrow'} · {examDate(exam.date)}</p>
+      <p className="relative mt-1 text-2xl font-extrabold tracking-tight">
+        {exam.code} is {exam.daysLeft === 0 ? 'today' : 'tomorrow'}
+      </p>
+      {weak.length > 0 ? (
+        <>
+          <p className="relative mt-3 text-sm text-white/90">Go over your weak spots first:</p>
+          <ul className="relative mt-2 flex flex-wrap gap-2">
+            {weak.map((t) => (
+              <li key={t.id} className="max-w-full truncate rounded-full bg-black/20 px-3 py-1 text-sm font-semibold">
+                {t.topic}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="relative mt-3 text-sm text-white/90">One last practice run, then get some sleep. Good luck!</p>
+      )}
+      {action && (
+        <button
+          type="button"
+          onClick={go}
+          className="relative mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-5 text-base font-bold text-stone-900 shadow-sm transition hover:bg-white/90"
+        >
+          <Play className="size-4" fill="currentColor" aria-hidden />
+          <span className="truncate">{label}</span>
+        </button>
+      )}
+    </div>
   )
 }
 

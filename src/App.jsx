@@ -254,6 +254,8 @@ export default function App() {
   const studySound = useStudySound(Boolean(focus.timerState && !focus.timerState.paused))
   const examPlan = useExamPlan(focus.now)
   const exams = useMemo(() => upcomingExams(examPlan.exams, examPlan.today), [examPlan.exams, examPlan.today])
+  // An exam today or tomorrow: home leads with it (src/components/HomeFeed.jsx ExamEve).
+  const examEve = exams[0]?.daysLeft <= 1
   const planTasks = useMemo(
     () => dailyPlan({ exams: examPlan.exams, entries: library.entries, due, today: examPlan.today }),
     [examPlan.exams, library.entries, due, examPlan.today],
@@ -838,18 +840,7 @@ export default function App() {
           {/* "New in StudyPack", for students who've been here before. */}
           {/* "Get started" for new students; "New in StudyPack" for students who've been here before. */}
           {view === 'home' && auth.user && <HomeGreeting user={auth.user} className="mb-6" />}
-          {view === 'home' && auth.user && (
-            <HomePickUp
-              entries={library.entries}
-              onOpenPack={openFromLibrary}
-              onOpenPaper={(id) => {
-                setPaperLink(id)
-                navigate('solve')
-              }}
-              className="mb-6"
-            />
-          )}
-          {view === 'home' && auth.user && (
+          {view === 'home' && auth.user && examEve && (
             <HomeExams
               exams={exams}
               entries={library.entries}
@@ -863,6 +854,40 @@ export default function App() {
                 navigate('solve')
                 scrollWhenShown('#bank-heading')
               }}
+              onPractiseTopic={practiseTopicIn}
+              onPlan={() => {
+                navigate('today')
+                scrollWhenShown('#exam-plan')
+              }}
+              className="mb-6"
+            />
+          )}
+          {view === 'home' && auth.user && (
+            <HomePickUp
+              entries={library.entries}
+              onOpenPack={openFromLibrary}
+              onOpenPaper={(id) => {
+                setPaperLink(id)
+                navigate('solve')
+              }}
+              className="mb-6"
+            />
+          )}
+          {view === 'home' && auth.user && !examEve && (
+            <HomeExams
+              exams={exams}
+              entries={library.entries}
+              online={online}
+              onOpenPack={openFromLibrary}
+              onOpenPaper={(id) => {
+                setPaperLink(id)
+                navigate('solve')
+              }}
+              onOpenBank={() => {
+                navigate('solve')
+                scrollWhenShown('#bank-heading')
+              }}
+              onPractiseTopic={practiseTopicIn}
               onPlan={() => {
                 navigate('today')
                 scrollWhenShown('#exam-plan')

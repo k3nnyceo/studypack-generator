@@ -101,3 +101,20 @@ export async function loadMissedPapers(progress, { ownPapers = [], fetchPaper })
   )
   return papers
 }
+
+// The exam-eve card on home: the day before an exam (or on the day), that
+// course's weakest topics and the one thing to do now. `exam` is from
+// examCards() (src/lib/examPlan.js): { code, paper, pack }.
+// -> { weak: [topic], action: { kind: 'quiz', topic } | { kind: 'paper', id } | { kind: 'pack', entry } | null, label }
+export function eveFocus(exam, topics = []) {
+  const weak = topics.filter((t) => t.course === exam.code).slice(0, 3)
+  const first = weak[0]
+  if (first?.quiz) return { weak, action: { kind: 'quiz', topic: first }, label: 'Practise your weakest topic' }
+  if (first) {
+    const [source, id] = first.paperKey.split(/:(.*)/s)
+    return { weak, action: { kind: 'paper', id: source === 'own' ? first.paperKey : id }, label: 'Redo what you missed' }
+  }
+  if (exam.paper) return { weak, action: { kind: 'paper', id: exam.paper.id }, label: 'One last practice paper' }
+  if (exam.pack) return { weak, action: { kind: 'pack', entry: exam.pack }, label: 'Go over your pack' }
+  return { weak, action: null, label: '' }
+}

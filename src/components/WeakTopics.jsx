@@ -1,10 +1,5 @@
 import { BookOpen, Dumbbell, RotateCcw, Target } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { fetchPaper } from '../lib/paperBank.js'
-import { readSolved } from '../lib/pastQuestions.js'
-import { readAll as readResults, RESULTS_KEY } from '../lib/quizResults.js'
-import { PAPERS_KEY, readAllPapers } from '../lib/resume.js'
-import { allWeakTopics, loadMissedPapers } from '../lib/weakTopics.js'
+import { useWeakTopics } from '../lib/useWeakTopics.js'
 
 // "Your weak topics" on the Today screen: what the student marked "Missed it"
 // in past papers, by topic, and pack-quiz questions they last got wrong, by
@@ -12,37 +7,7 @@ import { allWeakTopics, loadMissedPapers } from '../lib/weakTopics.js'
 // quiz topic, a quiz round on just that module and its pack. Hidden until
 // something has been missed.
 export default function WeakTopics({ entries, online, onOpenPack, onOpenPaper, onPractiseTopic }) {
-  const [progress, setProgress] = useState(readAllPapers)
-  const [results, setResults] = useState(readResults)
-  const [papers, setPapers] = useState({})
-
-  // Marks and answers synced from another device arrive as a storage event.
-  useEffect(() => {
-    const onStorage = (e) => {
-      if (e.key === PAPERS_KEY) setProgress(readAllPapers())
-      if (e.key === RESULTS_KEY) setResults(readResults())
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
-
-  const wanted = Object.entries(progress)
-    .filter(([, r]) => Array.isArray(r?.missed) && r.missed.length)
-    .map(([key]) => key)
-    .sort()
-    .join('|')
-  useEffect(() => {
-    if (!wanted) return
-    let live = true
-    loadMissedPapers(progress, { ownPapers: readSolved(), fetchPaper: online ? fetchPaper : null }).then((found) => live && setPapers(found))
-    return () => {
-      live = false
-    }
-    // Only when the set of papers with misses changes, not on every mark.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted, online])
-
-  const topics = useMemo(() => allWeakTopics({ progress, papers, results, entries }), [progress, papers, results, entries])
+  const topics = useWeakTopics({ entries, online }).slice(0, 5)
   if (!topics.length) return null
   const most = topics[0].missed
 
