@@ -59,6 +59,7 @@ import { readAll as readQuizResults, useQuizResults } from './lib/quizResults.js
 import { fingerprint } from './lib/library.js'
 import { useStreak } from './lib/streak.js'
 import { useFocus } from './lib/focus.js'
+import { courseWash } from './lib/homeFeed.js'
 import { useProgressSync } from './lib/progressSync.js'
 import { useStudySound } from './lib/studySound.js'
 import { loadSource, restoreSource, saveSource, sourceFromResult, takeSource } from './lib/sourceStore.js'
@@ -784,6 +785,20 @@ export default function App() {
 
   const moduleTitles = guide?.modules.map((m) => m.title) ?? []
   const isStudyView = guide && ['guide', 'flashcards', 'quiz', 'theory', 'progress', 'map'].includes(view)
+
+  // The glow at the top of the page takes the open pack's course colour.
+  const washCourse = isStudyView ? guide.course?.trim() || guide.title : ''
+  useEffect(() => {
+    if (!washCourse) return
+    const root = document.documentElement
+    const { wash, washDark } = courseWash(washCourse)
+    root.style.setProperty('--wash', wash)
+    root.style.setProperty('--wash-dark', washDark)
+    return () => {
+      root.style.removeProperty('--wash')
+      root.style.removeProperty('--wash-dark')
+    }
+  }, [washCourse])
 
   function practiseTopic(moduleIndex) {
     const ids = practiceQuestions(questions, moduleIndex, quizResults.results).map((q) => q.id)

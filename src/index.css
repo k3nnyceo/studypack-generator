@@ -108,7 +108,7 @@
   body {
     min-height: 100vh;
     background-image:
-      radial-gradient(60rem 28rem at 50% -10rem, rgb(237 231 254 / 0.9), transparent 70%),
+      radial-gradient(60rem 28rem at 50% -10rem, var(--wash, rgb(237 231 254 / 0.9)), transparent 70%),
       radial-gradient(30rem 20rem at 90% 0rem, rgb(254 243 199 / 0.45), transparent 70%);
     background-repeat: no-repeat;
   }
@@ -180,7 +180,7 @@ html.dark {
 
   & body {
     background-image:
-      radial-gradient(60rem 28rem at 50% -10rem, rgb(116 64 223 / 0.18), transparent 70%),
+      radial-gradient(60rem 28rem at 50% -10rem, var(--wash-dark, rgb(116 64 223 / 0.18)), transparent 70%),
       radial-gradient(30rem 20rem at 90% 0rem, rgb(245 158 11 / 0.06), transparent 70%);
   }
   & ::selection {

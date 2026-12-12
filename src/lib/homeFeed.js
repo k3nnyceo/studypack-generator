@@ -70,6 +70,14 @@ export function coverColors(course) {
   return COVERS[h % COVERS.length]
 }
 
+// The glow at the top of the page while a pack is open, in its course's
+// colour: { wash, washDark } for the --wash / --wash-dark CSS variables.
+export function courseWash(course) {
+  const [from] = coverColors(course)
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(from.slice(i, i + 2), 16))
+  return { wash: `rgb(${r} ${g} ${b} / 0.3)`, washDark: `rgb(${r} ${g} ${b} / 0.3)` }
+}
+
 // Small cards the student closed on this device (ids).
 export function readHidden(storage = globalThis.localStorage) {
   try {
