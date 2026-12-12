@@ -53,7 +53,7 @@ import { validateStudyGuide } from './lib/studyGuideFormat.js'
 import { useLibrary } from './lib/useLibrary.js'
 import { useCardMemory } from './lib/cardMemory.js'
 import { practiceQuestions, topicInsights } from './lib/insights.js'
-import { useQuizResults } from './lib/quizResults.js'
+import { readAll as readQuizResults, useQuizResults } from './lib/quizResults.js'
 import { fingerprint } from './lib/library.js'
 import { useStreak } from './lib/streak.js'
 import { useFocus } from './lib/focus.js'
@@ -788,6 +788,13 @@ export default function App() {
     setPractice({ moduleIndex, ids, title: guide.modules[moduleIndex]?.title, nonce: Date.now() })
     navigate('quiz')
   }
+  // "Practise it" on a quiz topic in the Today screen's weak topics: that
+  // pack's quiz, on that module only.
+  function practiseTopicIn(entry, moduleIndex) {
+    openFromLibrary(entry, 'quiz')
+    const ids = practiceQuestions(buildQuiz(entry.guide), moduleIndex, readQuizResults()[entry.fingerprint] ?? {}).map((q) => q.id)
+    setPractice({ moduleIndex, ids, title: entry.guide.modules[moduleIndex]?.title, nonce: Date.now() })
+  }
   function reviewTopicCards(moduleIndex) {
     setCardFocus({ moduleIndex, nonce: Date.now() })
     navigate('flashcards')
@@ -931,6 +938,7 @@ export default function App() {
                     setPaperLink(id)
                     navigate('solve')
                   }}
+                  onPractiseTopic={practiseTopicIn}
                 />
               }
               classes={auth.user ? <ClassCard onOpen={() => navigate('class')} /> : null}

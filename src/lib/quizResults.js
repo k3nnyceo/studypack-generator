@@ -7,8 +7,10 @@ import { useCallback, useEffect, useState } from 'react'
 // `last` is true if the latest answer was right.
 
 const KEY = 'studypack.results.v1'
+export const RESULTS_KEY = KEY
 
-function readAll() {
+// Every pack's results on this device.
+export function readAll() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY) ?? '{}')
     return data && typeof data === 'object' ? data : {}

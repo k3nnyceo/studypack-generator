@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-weak-topics-quiz',
+    title: 'Quiz mistakes count too',
+    body: 'Your weak topics on the Today screen now include quiz questions you got wrong in your packs. Tap Practise it for a quick round on just that topic.',
+    cta: { label: 'See them', view: 'today' },
+  },
+  {
     id: '2026-12-weak-topics',
     title: 'See your weak topics',
     body: 'The Today screen now gathers the past-paper answers you marked Missed it by topic, most missed first, with the paper to try again and your pack to revise from.',

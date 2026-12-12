@@ -2,7 +2,7 @@
 // "Your weak topics" (src/lib/weakTopics.js).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { loadMissedPapers, weakTopics } from './weakTopics.js'
+import { allWeakTopics, loadMissedPapers, quizWeakTopics, weakTopics } from './weakTopics.js'
 
 const chm = {
   course: 'CHM 102',
@@ -50,4 +50,41 @@ test('papers are read from this device first, then the bank', async () => {
   )
   assert.deepEqual(fetched.sort(), ['bad', 'p1'])
   assert.deepEqual(Object.keys(papers).sort(), ['bank:p1', 'bank:p2', 'own:x1'])
+})
+
+test('quiz topics: modules with questions last answered wrong, from packs still in the library', () => {
+  const entry = { id: 'e1', fingerprint: 'fp1', course: 'PHY 102 General Physics II', title: 'Electricity', guide: { modules: [{ title: 'Coulomb’s law', quiz: [{}, {}], definitions: [{}] }, { title: 'Electric fields', quiz: [{}] }] } }
+  const results = {
+    fp1: {
+      'm0-q0': { tries: 2, missed: 2, last: false, at: 50 },
+      'm0-q1': { tries: 1, missed: 1, last: false, at: 60 },
+      'm0-auto0': { tries: 1, missed: 0, last: true, at: 70 },
+      'm1-q0': { tries: 3, missed: 1, last: true, at: 80 },
+      'm9-q0': { last: false, at: 1 },
+      'm0-q5': { last: false, at: 1 },
+      'm1-auto0': { last: false, at: 1 },
+      junk: { last: false },
+    },
+    gone: { 'm0-q0': { last: false, at: 1 } },
+  }
+  assert.deepEqual(
+    quizWeakTopics({ results, entries: [entry] }).map((t) => [t.topic, t.course, t.missed, t.moduleIndex, t.at, t.entry.id]),
+    [['Coulomb’s law', 'PHY 102', 2, 0, 60, 'e1']],
+  )
+
+  const both = allWeakTopics({
+    progress: { 'bank:p1': { missed: [0, 1, 3], at: 200 } },
+    papers: { 'bank:p1': chm },
+    results,
+    entries: [entry],
+  })
+  assert.deepEqual(
+    both.map((t) => [t.topic, t.missed, Boolean(t.quiz)]),
+    [
+      ['Gas laws', 2, false],
+      ['Coulomb’s law', 2, true],
+      ['CHM 102 questions', 1, false],
+    ],
+    'most missed first; level, the more recent',
+  )
 })
