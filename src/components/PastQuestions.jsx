@@ -11,6 +11,7 @@ import { BankPaperBar, BankSearch, ShareToBank } from './PaperBank.jsx'
 import SnapQuestion from './SnapQuestion.jsx'
 import NeoAvatar from './NeoAvatar.jsx'
 import ShareMenu from './ShareMenu.jsx'
+import ConfirmSheet from './ConfirmSheet.jsx'
 import SignIn from './SignIn.jsx'
 import { Rich } from './source/Blocks.jsx'
 import { Badge, Button, Eyebrow, SkeletonPage } from './ui.jsx'
@@ -364,6 +365,7 @@ function Working({ status, onCancel }) {
 // account, and make this paper the home screen's "Pick up where you left off".
 function Solved({ paper, progressKey, inviteCode, entries, onOpenPack, onBack, onDelete, bar, footer, onShareToBank }) {
   const [progress, setProgress] = useState(() => readPaper(progressKey))
+  const [askDelete, setAskDelete] = useState(false)
   const { checked: shown, marks } = progress
   useEffect(() => {
     rememberPaper({ key: progressKey, title: paper.title, course: paper.course, total: paper.questions.length, practice: paper.practice })
@@ -425,14 +427,23 @@ function Solved({ paper, progressKey, inviteCode, entries, onOpenPack, onBack, o
             size="sm"
             variant="ghost"
             icon={Trash2}
-            onClick={() => {
-              if (window.confirm('Delete these solutions from this device?')) onDelete()
-            }}
+            onClick={() => setAskDelete(true)}
           >
             Delete
           </Button>
         )}
       </div>
+      {askDelete && (
+        <ConfirmSheet
+          title="Delete these solutions?"
+          body="They’re removed from this device. You can solve the paper again later."
+          confirmLabel="Delete"
+          icon={Trash2}
+          danger
+          onConfirm={onDelete}
+          onClose={() => setAskDelete(false)}
+        />
+      )}
 
       <section className="card overflow-hidden" aria-labelledby="paper-title">
         <div className="relative flex h-32 items-end overflow-hidden p-5 text-white sm:h-40" style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}>

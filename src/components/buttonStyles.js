@@ -6,6 +6,7 @@ const BUTTON_VARIANTS = {
   primary: 'bg-brand-600 text-white shadow-brand hover:bg-brand-700',
   secondary: 'bg-white text-stone-700 ring-1 ring-stone-200 shadow-card hover:bg-stone-50 hover:text-stone-900',
   soft: 'bg-brand-50 text-brand-700 hover:bg-brand-100',
+  danger: 'bg-rose-600 text-white hover:bg-rose-700',
   ghost: 'text-stone-600 hover:bg-stone-100 hover:text-stone-900',
 }
 

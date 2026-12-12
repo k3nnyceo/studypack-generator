@@ -1,7 +1,8 @@
-import { ArrowLeft, ArrowRight, CircleCheck, CircleX, Clock, Flag, RotateCcw, Timer, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleCheck, CircleX, Clock, Flag, RotateCcw, Timer } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { doneBy, useNow } from '../lib/feel.js'
 import { shuffled } from '../lib/flashcards.js'
+import ConfirmSheet from './ConfirmSheet.jsx'
 import FilterChip from './FilterChip.jsx'
 import { Button, Eyebrow } from './ui.jsx'
 
@@ -237,37 +238,31 @@ function ExamRunning({ exam, setExam }) {
         </button>
       </section>
 
-      {confirming ? (
-        <div className="card flex flex-wrap items-center justify-between gap-3 p-4" role="alertdialog" aria-label="Submit the exam">
-          <p className="text-sm text-stone-700">
-            {unanswered > 0 ? `${unanswered} question${unanswered === 1 ? ' is' : 's are'} unanswered. ` : ''}Submit your exam now?
-          </p>
-          <div className="flex gap-2">
-            <Button variant="ghost" icon={X} onClick={() => setConfirming(false)}>
-              Keep going
-            </Button>
-            <Button variant="primary" onClick={submit}>
-              Submit
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex items-center justify-between gap-3">
-          <Button onClick={() => go(index - 1)} disabled={index === 0} icon={ArrowLeft}>
-            Previous
-          </Button>
-          <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setConfirming(true)}>
-              Submit
-            </Button>
-            {index < deck.length - 1 && (
-              <Button variant="primary" onClick={() => go(index + 1)}>
-                Next <ArrowRight className="size-4" strokeWidth={2.25} aria-hidden />
-              </Button>
-            )}
-          </div>
-        </div>
+      {confirming && (
+        <ConfirmSheet
+          title="Submit your exam now?"
+          body={`${unanswered > 0 ? `${unanswered} question${unanswered === 1 ? ' is' : 's are'} unanswered. ` : ''}You have ${formatClock(left)} left.`}
+          confirmLabel="Submit"
+          cancelLabel="Keep going"
+          onConfirm={submit}
+          onClose={() => setConfirming(false)}
+        />
       )}
+      <div className="flex items-center justify-between gap-3">
+        <Button onClick={() => go(index - 1)} disabled={index === 0} icon={ArrowLeft}>
+          Previous
+        </Button>
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={() => setConfirming(true)}>
+            Submit
+          </Button>
+          {index < deck.length - 1 && (
+            <Button variant="primary" onClick={() => go(index + 1)}>
+              Next <ArrowRight className="size-4" strokeWidth={2.25} aria-hidden />
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

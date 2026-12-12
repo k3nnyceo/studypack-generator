@@ -5,6 +5,7 @@ import { classPack, classUrl, clearPendingClass, deleteClass, dismissNudge, nudg
 import { syncProgressNow } from '../lib/progressSync.js'
 import { winnerFileName, winnerJpeg } from '../lib/winnerImage.js'
 import ShareMenu from './ShareMenu.jsx'
+import ConfirmSheet from './ConfirmSheet.jsx'
 import SignIn from './SignIn.jsx'
 import { Button, Disclosure, Eyebrow } from './ui.jsx'
 
@@ -222,6 +223,7 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
+  const [asking, setAsking] = useState(null)
 
   // Bumped to load the board again (after joining, removing, or Refresh).
   const [version, setVersion] = useState(0)
@@ -368,7 +370,15 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
                   aria-label={`Remove ${row.name}`}
                   className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-red-600"
                   disabled={Boolean(busy)}
-                  onClick={() => window.confirm(`Remove ${row.name} from the class?`) && act('remove', async () => (await removeMember(c.id, row.mid), load()))}
+                  onClick={() =>
+                    setAsking({
+                      title: `Remove ${row.name} from the class?`,
+                      body: 'They drop off the table. They can join again with the invite link.',
+                      confirmLabel: 'Remove',
+                      busyLabel: 'Removing…',
+                      run: () => act('remove', async () => (await removeMember(c.id, row.mid), load())),
+                    })
+                  }
                 >
                   <X className="size-4" aria-hidden />
                 </button>
@@ -400,16 +410,38 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
             variant="ghost"
             icon={Trash2}
             disabled={Boolean(busy)}
-            onClick={() => window.confirm(`Delete “${c.name}” for everyone? This can’t be undone.`) && act('delete', async () => (await deleteClass(c.id), onBack()))}
+            onClick={() =>
+              setAsking({
+                title: `Delete “${c.name}” for everyone?`,
+                body: 'The table and its members go for good. This can’t be undone.',
+                confirmLabel: 'Delete the class',
+                busyLabel: 'Deleting…',
+                run: () => act('delete', async () => (await deleteClass(c.id), onBack())),
+              })
+            }
           >
             Delete the class
           </Button>
         ) : (
-          <Button variant="ghost" icon={LogOut} disabled={Boolean(busy)} onClick={() => window.confirm(`Leave “${c.name}”?`) && act('leave', async () => (await leaveClass(c.id), onBack()))}>
+          <Button
+            variant="ghost"
+            icon={LogOut}
+            disabled={Boolean(busy)}
+            onClick={() =>
+              setAsking({
+                title: `Leave “${c.name}”?`,
+                body: 'You drop off the table. You can join again with the invite link.',
+                confirmLabel: 'Leave',
+                busyLabel: 'Leaving…',
+                run: () => act('leave', async () => (await leaveClass(c.id), onBack())),
+              })
+            }
+          >
             Leave the class
           </Button>
         )}
       </div>
+      {asking && <ConfirmSheet {...asking} danger onConfirm={asking.run} onClose={() => setAsking(null)} />}
     </div>
   )
 }

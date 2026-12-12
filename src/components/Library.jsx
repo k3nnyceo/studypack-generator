@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { buildFlashcards } from '../lib/flashcards.js'
 import { groupByCourse } from '../lib/library.js'
 import { buildQuiz } from '../lib/quiz.js'
+import ConfirmSheet from './ConfirmSheet.jsx'
 import SignIn from './SignIn.jsx'
 import { Badge, Button, Eyebrow } from './ui.jsx'
 
@@ -135,7 +136,6 @@ export function PackCard({ entry, isOpen, showCourse, onOpen, onDelete, onShare,
   const cards = buildFlashcards(entry.guide).length
   const questions = buildQuiz(entry.guide).length
   const [confirming, setConfirming] = useState(false)
-  const [sharing, setSharing] = useState(false)
 
   return (
     <li className="card group relative flex transition duration-200 hover:-translate-y-0.5 hover:shadow-card-hover">
@@ -178,31 +178,15 @@ export function PackCard({ entry, isOpen, showCourse, onOpen, onDelete, onShare,
         )}
       </button>
       {confirming && (
-        <div className="absolute inset-0 z-10 flex flex-col justify-center gap-3 rounded-2xl bg-white p-5 text-sm ring-1 ring-brand-200" role="dialog" aria-label="Share this pack">
-          <p className="font-semibold text-stone-900">Share “{entry.topic}” with other students?</p>
-          <p className="text-stone-500">
-            It appears in the Pack library without your name. Only share packs from notes you’re allowed to share.
-          </p>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="primary"
-              icon={Share2}
-              disabled={sharing}
-              onClick={async () => {
-                setSharing(true)
-                await onShare()
-                setSharing(false)
-                setConfirming(false)
-              }}
-            >
-              {sharing ? 'Sharing…' : 'Share'}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={sharing}>
-              Cancel
-            </Button>
-          </div>
-        </div>
+        <ConfirmSheet
+          title={`Share “${entry.topic}” with other students?`}
+          body="It appears in the Pack library without your name. Only share packs from notes you’re allowed to share."
+          confirmLabel="Share"
+          busyLabel="Sharing…"
+          icon={Share2}
+          onConfirm={onShare}
+          onClose={() => setConfirming(false)}
+        />
       )}
       {onShare && !isShared && (
         <button
