@@ -355,9 +355,10 @@ function ClassView({ id, user, online, entries, onBack, onAddPack, onOpenPack })
                 {row.place}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold text-stone-900">
-                  {row.name}
-                  {row.me && <span className="ml-1.5 text-xs font-bold text-brand-700">You</span>}
+                {/* A long name shortens; "You" always shows. */}
+                <span className="flex min-w-0 items-baseline gap-1.5">
+                  <span className="truncate font-semibold text-stone-900">{row.name}</span>
+                  {row.me && <span className="shrink-0 text-xs font-bold text-brand-700">You</span>}
                 </span>
                 <span className="block text-xs text-stone-500">
                   {row.minutes} min focus · {row.answered} quiz · {row.cards} cards
