@@ -1,0 +1,53 @@
+// Run with: npm test
+// "Your weak topics" (src/lib/weakTopics.js).
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { loadMissedPapers, weakTopics } from './weakTopics.js'
+
+const chm = {
+  course: 'CHM 102',
+  title: 'CHM 102 practice questions',
+  questions: [
+    { topic: 'Gas laws', question: 'State Boyle’s law.' },
+    { topic: 'Gas laws', question: 'A gas at 2 atm…' },
+    { topic: 'Acids and bases', question: 'Define a Brønsted acid.' },
+    { question: 'Balance this equation.' },
+  ],
+}
+const old = { course: 'CHM 102', title: 'CHM 102 2023 exam', questions: [{ topic: 'gas laws', question: 'Charles’s law…' }] }
+
+test('misses are grouped by topic across papers, most missed first, with a paper and pack', () => {
+  const progress = {
+    'bank:p1': { checked: [0, 1, 2, 3], missed: [0, 1, 3], at: 200 },
+    'own:x1': { checked: [0], missed: [0], at: 300 },
+    'bank:p2': { checked: [0], missed: [], at: 400 },
+    'bank:gone': { missed: [0], at: 500 },
+  }
+  const entries = [{ id: 'e1', title: 'Gases', topic: 'The gas laws', course: 'CHM 102', guide: { modules: [{ title: 'Boyle’s law and Charles’s law' }] } }]
+  const topics = weakTopics({ progress, papers: { 'bank:p1': chm, 'own:x1': old, 'bank:p2': chm }, entries })
+  assert.deepEqual(
+    topics.map((t) => [t.topic, t.course, t.missed, t.paperKey, t.pack?.id ?? null]),
+    [
+      ['Gas laws', 'CHM 102', 3, 'bank:p1', 'e1'],
+      ['CHM 102 questions', 'CHM 102', 1, 'bank:p1', null],
+    ],
+  )
+  assert.deepEqual(weakTopics({ progress: {}, papers: {} }), [])
+})
+
+test('papers are read from this device first, then the bank', async () => {
+  const fetched = []
+  const papers = await loadMissedPapers(
+    { 'bank:p1': { missed: [0] }, 'bank:p2': { missed: [1] }, 'own:x1': { missed: [0] }, 'bank:p3': { missed: [] }, 'bank:bad': { missed: [0] } },
+    {
+      ownPapers: [{ id: 'x1', ...old }, { id: 'x2', bankId: 'p2', ...chm }],
+      fetchPaper: async (id) => {
+        fetched.push(id)
+        if (id === 'bad') throw new Error('404')
+        return chm
+      },
+    },
+  )
+  assert.deepEqual(fetched.sort(), ['bad', 'p1'])
+  assert.deepEqual(Object.keys(papers).sort(), ['bank:p1', 'bank:p2', 'own:x1'])
+})

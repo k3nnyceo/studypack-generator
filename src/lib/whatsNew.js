@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-weak-topics',
+    title: 'See your weak topics',
+    body: 'The Today screen now gathers the past-paper answers you marked Missed it by topic, most missed first, with the paper to try again and your pack to revise from.',
+    cta: { label: 'See them', view: 'today' },
+  },
+  {
     id: '2026-12-home-exams',
     title: 'Your exams, counted down on home',
     body: 'Add your exam dates on the Today screen and home shows how many days are left for each, with a past paper to practise and your pack for that course one tap away.',

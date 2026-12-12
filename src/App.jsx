@@ -29,6 +29,7 @@ import Reminders from './components/Reminders.jsx'
 import WeeklyEmail from './components/WeeklyEmail.jsx'
 import { useDueCards } from './lib/dueCards.js'
 import ExamPlan from './components/ExamPlan.jsx'
+import WeakTopics from './components/WeakTopics.jsx'
 import { dailyPlan, TASK_XP, upcomingExams, useExamPlan } from './lib/examPlan.js'
 import { SourceContext } from './lib/sourceContext.js'
 import { friendlyError } from './lib/staleBuild.js'
@@ -920,6 +921,17 @@ export default function App() {
                     <WeeklyEmail user={auth.user} />
                   </>
                 ) : null
+              }
+              weakTopics={
+                <WeakTopics
+                  entries={library.entries}
+                  online={online}
+                  onOpenPack={openFromLibrary}
+                  onOpenPaper={(id) => {
+                    setPaperLink(id)
+                    navigate('solve')
+                  }}
+                />
               }
               classes={auth.user ? <ClassCard onOpen={() => navigate('class')} /> : null}
               plan={

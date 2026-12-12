@@ -17,7 +17,7 @@ import { Button, Eyebrow } from './ui.jsx'
 // is the focus timer's background sound (src/lib/studySound.js). `shareStreak`
 // ({ text, url }) offers posting the streak, from 2 days on. `classes` is the
 // class leaderboard card (ClassCard.jsx), for signed-in students.
-export default function Today({ focus, streak, entries, openTopic, onOpenPack, onNewPack, due, onReviewDue, announcement, plan, classes, hasExams, reminders, signedIn, sound, shareStreak }) {
+export default function Today({ focus, streak, entries, openTopic, onOpenPack, onNewPack, due, onReviewDue, announcement, plan, weakTopics, classes, hasExams, reminders, signedIn, sound, shareStreak }) {
   const pct = Math.min(1, focus.todayMinutes / focus.goal)
   const reached = focus.todayMinutes >= focus.goal
   const date = new Date(focus.now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -37,6 +37,8 @@ export default function Today({ focus, streak, entries, openTopic, onOpenPack, o
       {due?.total > 0 && !hasExams && <DueToday due={due} onReview={onReviewDue} />}
 
       {plan}
+
+      {weakTopics}
 
       {classes}
 

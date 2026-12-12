@@ -62,6 +62,10 @@ export function readPaper(key, storage = globalThis.localStorage) {
   return { checked, marks }
 }
 
+// Every paper's progress on this device: { [paper key]: { checked, got, missed, at } }.
+export const readAllPapers = (storage = globalThis.localStorage) => read(CHECKED_KEY, {}, storage)
+export const PAPERS_KEY = CHECKED_KEY
+
 export const readChecked = (key, storage = globalThis.localStorage) => readPaper(key, storage).checked
 
 // Keeps the 30 papers touched most recently. Nothing is written when nothing
