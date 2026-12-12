@@ -301,8 +301,14 @@ function AskForPaper({ course, university, asked, online, signedIn }) {
 
 // Under a student's own solved paper: share it to the bank, or (once shared)
 // share its link. Calls onShared(bankId) so the paper remembers it.
-export function ShareToBank({ paper, signedIn, authReady, online, onShared }) {
+export function ShareToBank({ paper, signedIn, authReady, online, onShared, openNonce }) {
   const [open, setOpen] = useState(false)
+  // "Share to the bank" tapped in the nudge above the paper: open the form.
+  const [openedFor, setOpenedFor] = useState(openNonce)
+  if (openedFor !== openNonce) {
+    setOpenedFor(openNonce)
+    if (openNonce) setOpen(true)
+  }
   const [course, setCourse] = useState(() => cleanCourse(paper.course))
   const [university, setUniversity] = useState(savedUniversity)
   const [year, setYear] = useState(paper.year ?? '')
@@ -313,7 +319,7 @@ export function ShareToBank({ paper, signedIn, authReady, online, onShared }) {
 
   if (paper.bankId) {
     return (
-      <div className="card flex flex-wrap items-center gap-3 p-4">
+      <div id="share-to-bank" className="card flex scroll-mt-24 flex-wrap items-center gap-3 p-4">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
           <Users className="size-5" aria-hidden />
         </span>
@@ -327,7 +333,7 @@ export function ShareToBank({ paper, signedIn, authReady, online, onShared }) {
 
   if (!open) {
     return (
-      <div className="card flex flex-wrap items-center gap-3 p-4">
+      <div id="share-to-bank" className="card flex scroll-mt-24 flex-wrap items-center gap-3 p-4">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
           <Share2 className="size-5" aria-hidden />
         </span>
@@ -361,7 +367,7 @@ export function ShareToBank({ paper, signedIn, authReady, online, onShared }) {
 
   const field = 'mt-1 h-11 w-full rounded-xl bg-stone-50 px-3 text-[15px] text-stone-900 ring-1 ring-stone-200 outline-none focus:ring-2 focus:ring-brand-400'
   return (
-    <form className="card space-y-4 p-5" onSubmit={submit} aria-label="Share to the past-paper bank">
+    <form id="share-to-bank" className="card scroll-mt-24 space-y-4 p-5" onSubmit={submit} aria-label="Share to the past-paper bank">
       <p className="font-bold text-stone-900">Share to the past-paper bank</p>
       {!signedIn ? (
         <div className="space-y-2">

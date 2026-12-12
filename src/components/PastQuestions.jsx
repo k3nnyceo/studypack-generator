@@ -1,4 +1,4 @@
-import { ArrowLeft, BookMarked, Building2, Camera, Check, CheckCircle2, FileQuestion, Lightbulb, Loader2, NotebookPen, Play, RotateCcw, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { ArrowLeft, BookMarked, Building2, Camera, Check, CheckCircle2, FileQuestion, Lightbulb, Loader2, NotebookPen, Play, RotateCcw, Sparkles, Trash2, Upload, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { courseCode, coverColors } from '../lib/homeFeed.js'
 import { paperKey, readPaper, rememberPaper, savePaper } from '../lib/resume.js'
@@ -24,6 +24,8 @@ const savedDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 's
 export default function PastQuestions({ signedIn, authReady, online, entries, canUpgrade, onOpenPlans, onOpenPack, paperId, onPaperOpened, inviteCode }) {
   const [papers, setPapers] = useState(readSolved)
   const [openId, setOpenId] = useState(null)
+  // Bumped by the "Share to the bank" nudge on a finished paper, to open the form.
+  const [shareNonce, setShareNonce] = useState(0)
   // A paper from the bank being read: { status: 'loading' | 'ready' | 'error', paper?, error? }
   const [bank, setBank] = useState(null)
   // A paper still being solved from before (a reload, or the screen left)
@@ -169,11 +171,20 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
           setPapers(removeSolved(open.id))
           setOpenId(null)
         }}
+        onShareToBank={
+          !open.single && !open.bankId
+            ? () => {
+                setShareNonce(Date.now())
+                requestAnimationFrame(() => document.getElementById('share-to-bank')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+              }
+            : null
+        }
         footer={
           !open.single && (
           <ShareToBank
             key={open.id}
             paper={open}
+            openNonce={shareNonce}
             signedIn={signedIn}
             authReady={authReady}
             online={online}
@@ -352,7 +363,7 @@ function Working({ status, onCancel }) {
 // checked, back through the ones marked "Missed it".
 // Answers checked (and marked) are kept under `progressKey`, follow the
 // account, and make this paper the home screen's "Pick up where you left off".
-function Solved({ paper, progressKey, inviteCode, entries, onOpenPack, onBack, onDelete, bar, footer }) {
+function Solved({ paper, progressKey, inviteCode, entries, onOpenPack, onBack, onDelete, bar, footer, onShareToBank }) {
   const [progress, setProgress] = useState(() => readPaper(progressKey))
   const { checked: shown, marks } = progress
   useEffect(() => {
@@ -464,7 +475,15 @@ function Solved({ paper, progressKey, inviteCode, entries, onOpenPack, onBack, o
             )}
           </div>
           {next === -1 && got + missed === total && total > 0 && (
-            <ScoreShare got={got} of={total} course={courseCode(paper.course, paper.title)} practice={paper.practice} progressKey={progressKey} inviteCode={inviteCode} />
+            <ScoreShare
+              got={got}
+              of={total}
+              course={courseCode(paper.course, paper.title)}
+              practice={paper.practice}
+              progressKey={progressKey}
+              bankId={paper.bankId}
+              inviteCode={inviteCode}
+            />
           )}
           {bar}
         </div>
@@ -486,6 +505,7 @@ function Solved({ paper, progressKey, inviteCode, entries, onOpenPack, onBack, o
           />
         ))}
       </ol>
+      {next === -1 && onShareToBank && <ShareNudge course={courseCode(paper.course, paper.title)} onShare={onShareToBank} />}
     </div>
   )
 }
@@ -586,10 +606,33 @@ function MarkButton({ active, icon: Icon, tone, onClick, children }) {
   )
 }
 
+// At the end of a student's own paper (not yet in the bank), once every
+// answer has been checked: ask them to share it, while they can see it was
+// worth having. Opens the Share to the bank form near the top.
+function ShareNudge({ course, onShare }) {
+  return (
+    <div className="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-100">
+      <div className="flex items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white">
+          <Users className="size-5" aria-hidden />
+        </span>
+        <p className="min-w-0 flex-1 text-sm text-stone-700">
+          <span className="font-semibold text-stone-900">Done with this paper?</span> Share it to the bank so{' '}
+          {course ? `everyone taking ${course}` : 'your coursemates'} can practise it too.
+        </p>
+      </div>
+      <Button variant="primary" className="mt-3 w-full" icon={Users} onClick={onShare}>
+        Share to the bank
+      </Button>
+    </div>
+  )
+}
+
 // Once every answer is marked: the score, and buttons to share it. A bank
 // paper's link opens that paper for whoever taps it.
-function ScoreShare({ got, of, course, practice, progressKey, inviteCode }) {
-  const paperId = progressKey.startsWith('bank:') ? progressKey.slice(5) : null
+function ScoreShare({ got, of, course, practice, progressKey, bankId, inviteCode }) {
+  // A bank paper, or the student's own paper once shared to the bank.
+  const paperId = progressKey.startsWith('bank:') ? progressKey.slice(5) : (bankId ?? null)
   const { text, url } = paperScoreShare({ got, of, course, practice, paperId, ref: inviteCode ?? 'share-score' })
   const good = got / of >= 0.5
   return (

@@ -7,6 +7,12 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-share-nudge',
+    title: 'Finished a paper? Pass it on',
+    body: 'When you have been through every question of a paper you uploaded, StudyPack asks if you want to share it to the past-paper bank, so everyone taking that course can practise it. Once it is in the bank, your score link opens the paper for whoever taps it.',
+    cta: { label: 'Past questions', view: 'solve' },
+  },
+  {
     id: '2026-12-exam-eve',
     title: 'Exam tomorrow? Home has your last-minute plan',
     body: 'The day before an exam, home leads with that course: your weak spots for it and one button to practise the weakest. Add your exam dates on the Today screen.',
