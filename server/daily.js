@@ -1,11 +1,12 @@
-// Day-by-day numbers for the admin Stats page: sign-ups, study packs made,
+// Day-by-day numbers for the admin Stats page: visitors (each browser once a
+// day, src/lib/referral.js countVisit), sign-ups, study packs made,
 // past-question solves and payments, per day in Lagos time. Each is a counter
 // per day (studypack:daily:<YYYY-MM-DD>:<name>) that expires after KEEP_DAYS.
 // Read through GET /api/referrals?daily=1 (server/referrals.js), to save a
 // function.
 import { lagosDay } from '../src/lib/streak.js'
 
-export const DAILY = ['signups', 'packs', 'solves', 'payments', 'naira']
+export const DAILY = ['visits', 'newVisitors', 'signups', 'packs', 'solves', 'payments', 'naira']
 const KEEP_DAYS = 120
 const DAY_MS = 24 * 60 * 60 * 1000
 const key = (day, name) => `studypack:daily:${day}:${name}`

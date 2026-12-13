@@ -4,6 +4,7 @@
 // "invites" here.
 //
 //   POST /api/referrals { ref }   a visit through a link (once per browser)
+//   POST { action: 'visit', new }  a browser's first visit of the day (server/daily.js)
 //   GET  /api/referrals           the stats; only for ADMIN_EMAILS
 //   GET  /api/referrals?mine=1    the signed-in student's invite link and rewards
 //   …and the ratings and reviews in server/reviews.js (?review=mine,
@@ -92,6 +93,12 @@ export async function handleReferralRequest(req, res, body, { store, getUser = g
       const plan = activeSubscription(await getSubscription(store, user.id), Date.now())?.plan ?? 'free'
       const result = await saveReview(store, user, body, { plan })
       return result.error ? sendJson(res, result.status, { error: result.error }) : sendJson(res, 200, result)
+    }
+    // A browser's first visit today (src/lib/referral.js countVisit).
+    if (req.method === 'POST' && body?.action === 'visit') {
+      await countDaily(store, 'visits')
+      if (body.new === true) await countDaily(store, 'newVisitors')
+      return sendJson(res, 200, { ok: true })
     }
     if (req.method === 'POST') {
       const ref = cleanRef(body?.ref)

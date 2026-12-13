@@ -3,6 +3,8 @@
 // student's first sign-in, so their sign-up and payments count for that link.
 // utm_source works too, for ad platforms that add it.
 
+import { lagosDay } from './streak.js'
+
 const KEY = 'studypack.ref.v1'
 const COUNTED_KEY = 'studypack.refVisits.v1'
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000
@@ -41,4 +43,37 @@ export function storedReferral() {
   } catch {
     return undefined
   }
+}
+
+// Daily visitors for the admin Stats page (server/daily.js): each browser
+// counts once per Lagos day, and as new on its very first visit. Only the
+// last day counted is kept here, and only totals on the server.
+const VISIT_KEY = 'studypack.visit.v1'
+
+// What to count for a browser last counted on `last` (a Lagos day, or null).
+export function visitToCount(last, today) {
+  if (last === today) return null
+  return { isNew: !last }
+}
+
+export function countVisit(today = lagosDay(), storage = globalThis.localStorage) {
+  let last = null
+  try {
+    last = storage?.getItem(VISIT_KEY) ?? null
+  } catch {
+    return // storage blocked: skip, rather than count every page load
+  }
+  const visit = visitToCount(last, today)
+  if (!visit) return
+  try {
+    storage.setItem(VISIT_KEY, today)
+  } catch {
+    return
+  }
+  fetch('/api/referrals', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'visit', new: visit.isNew }),
+    keepalive: true,
+  }).catch(() => {})
 }

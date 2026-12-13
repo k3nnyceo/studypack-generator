@@ -39,7 +39,7 @@ import { friendlyError } from './lib/staleBuild.js'
 import { AI_GENERATION_ENABLED, SIGN_IN_ENABLED } from './config.js'
 import { useAuth } from './lib/auth.js'
 import { takePaymentReturn, useBilling } from './lib/billing.js'
-import { captureReferral } from './lib/referral.js'
+import { captureReferral, countVisit } from './lib/referral.js'
 import { packLabel, shareUrl, streakMessage, streakUrl, takePackParam, useInviteCode } from './lib/shareLinks.js'
 import { fetchShared, listShared, removeShared, sharePack } from './lib/shared.js'
 import { takePaperParam } from './lib/paperBank.js'
@@ -95,6 +95,7 @@ const pendingJobsAtLoad = AI_GENERATION_ENABLED ? getPendingJobs() : []
 const paymentReturn = takePaymentReturn()
 // A share link (?ref=…) this visit came through.
 captureReferral()
+countVisit()
 // A shared link to a Pack library pack (/?pack=<id>, src/lib/shareLinks.js).
 const linkedPack = takePackParam()
 // A shared past paper (?paper=<id>) opens on the Past questions screen.

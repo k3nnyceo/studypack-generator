@@ -20,13 +20,31 @@ test('counts per Lagos day and reports newest first with totals', async () => {
     ['2026-12-13', '2026-12-12', '2026-12-11', '2026-12-10'],
   )
   assert.equal(days[0].signups, 1)
-  assert.deepEqual(days[1], { day: '2026-12-12', signups: 1, packs: 1, solves: 0, payments: 0, naira: 3000 })
+  assert.deepEqual(days[1], { day: '2026-12-12', visits: 0, newVisitors: 0, signups: 1, packs: 1, solves: 0, payments: 0, naira: 3000 })
   assert.equal(days[2].signups, 0)
-  assert.deepEqual(totals, { signups: 3, packs: 1, solves: 0, payments: 0, naira: 3000 })
+  assert.deepEqual(totals, { visits: 0, newVisitors: 0, signups: 3, packs: 1, solves: 0, payments: 0, naira: 3000 })
 })
 
 test('a broken store never throws from countDaily', async () => {
   const broken = { add: async () => { throw new Error('down') } }
   await countDaily(broken, 'packs')
   await countDaily(null, 'packs')
+})
+
+test('visits through /api/referrals count per day, new ones separately', async () => {
+  const { handleReferralRequest } = await import('./referrals.js')
+  const store = memoryStore()
+  const res = () => ({ statusCode: 0, setHeader() {}, end() {}, writeHead(code) { this.statusCode = code } })
+  await handleReferralRequest({ method: 'POST', url: '/api/referrals' }, res(), { action: 'visit', new: true }, { store })
+  await handleReferralRequest({ method: 'POST', url: '/api/referrals' }, res(), { action: 'visit', new: false }, { store })
+  const { days } = await dailyReport(store, 1)
+  assert.equal(days[0].visits, 2)
+  assert.equal(days[0].newVisitors, 1)
+})
+
+test('visitToCount: once a day, new only the first time', async () => {
+  const { visitToCount } = await import('../src/lib/referral.js')
+  assert.deepEqual(visitToCount(null, '2026-12-13'), { isNew: true })
+  assert.deepEqual(visitToCount('2026-12-12', '2026-12-13'), { isNew: false })
+  assert.equal(visitToCount('2026-12-13', '2026-12-13'), null)
 })

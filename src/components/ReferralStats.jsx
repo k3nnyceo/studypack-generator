@@ -134,7 +134,7 @@ export default function ReferralStats() {
   )
 }
 
-// Day by day in Lagos time (server/daily.js): sign-ups, packs made, papers
+// Day by day in Lagos time (server/daily.js): visitors, sign-ups, packs made, papers
 // solved and payments, with this week against last week, to see whether a
 // post or an ad did anything. Counting started in December 2026.
 function Daily() {
@@ -162,17 +162,18 @@ function Daily() {
 
   const week = (from, key) => (data?.days ?? []).slice(from, from + 7).reduce((n, d) => n + d[key], 0)
   const vs = (key, fmt = (n) => n) => `${fmt(week(7, key))} the week before`
+  // Sign-ups as a share of new visitors: how many of the people an ad brings stay.
+  const rate = (signups, fresh) => (fresh ? `${Math.round((signups / fresh) * 100)}% of new visitors · ` : '')
   const tiles = data
     ? [
-        ['Sign-ups', week(0, 'signups'), vs('signups')],
+        ['Visitors', week(0, 'visits'), `${week(0, 'newVisitors')} new · ${vs('visits')}`],
+        ['Sign-ups', week(0, 'signups'), rate(week(0, 'signups'), week(0, 'newVisitors')) + vs('signups')],
         ['Packs made', week(0, 'packs'), vs('packs')],
-        ['Papers solved', week(0, 'solves'), vs('solves')],
         ['Revenue', formatNaira(week(0, 'naira')), vs('naira', formatNaira)],
       ]
     : []
-  const most = Math.max(1, ...(data?.days ?? []).map((d) => d.signups))
   const label = (day, i) =>
-    i === 0 ? 'Today' : i === 1 ? 'Yesterday' : new Date(`${day}T12:00:00Z`).toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
+    i === 0 ? 'Today' : new Date(`${day}T12:00:00Z`).toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
 
   return (
     <section aria-labelledby="daily-heading" className="space-y-3">
@@ -202,10 +203,17 @@ function Daily() {
           <div className="card overflow-x-auto p-0">
             <table className="w-full text-sm">
               <caption className="sr-only">The last 14 days, newest first</caption>
-              <thead className="border-b border-stone-200 text-left text-xs font-semibold tracking-wide text-stone-500 uppercase">
+              <thead className="border-b border-stone-200 text-left text-xs font-semibold text-stone-500 uppercase sm:tracking-wide">
                 <tr>
                   <th className="px-3 py-3 sm:px-4">Day</th>
-                  <th className="px-1.5 py-3 sm:px-4">Sign-ups</th>
+                  <th className="px-1.5 py-3 text-right sm:px-4">
+                    <span className="sm:hidden">Visits</span>
+                    <span className="max-sm:hidden">Visitors</span>
+                  </th>
+                  <th className="px-1.5 py-3 text-right sm:px-4">
+                    <span className="sm:hidden">Joined</span>
+                    <span className="max-sm:hidden">Sign-ups</span>
+                  </th>
                   <th className="px-1.5 py-3 text-right sm:px-4">Packs</th>
                   <th className="px-1.5 py-3 text-right sm:px-4">Solves</th>
                   <th className="px-3 py-3 text-right sm:px-4">Paid</th>
@@ -215,14 +223,8 @@ function Daily() {
                 {data.days.map((d, i) => (
                   <tr key={d.day} className={i === 7 ? 'border-t-2 border-stone-200' : undefined}>
                     <td className="px-3 py-2.5 whitespace-nowrap text-stone-700 sm:px-4">{label(d.day, i)}</td>
-                    <td className="px-1.5 py-2.5 sm:px-4">
-                      <span className="flex items-center gap-2">
-                        <span className="w-6 text-right font-semibold text-stone-900">{d.signups}</span>
-                        <span className="h-2 w-10 shrink-0 sm:w-16" aria-hidden>
-                          <span className="block h-2 rounded-full bg-brand-500" style={{ width: `${(d.signups / most) * 100}%` }} />
-                        </span>
-                      </span>
-                    </td>
+                    <td className="px-1.5 py-2.5 text-right sm:px-4">{d.visits}</td>
+                    <td className="px-1.5 py-2.5 text-right font-semibold text-stone-900 sm:px-4">{d.signups}</td>
                     <td className="px-1.5 py-2.5 text-right sm:px-4">{d.packs}</td>
                     <td className="px-1.5 py-2.5 text-right sm:px-4">{d.solves}</td>
                     <td className="px-3 py-2.5 text-right whitespace-nowrap sm:px-4">{d.naira ? formatNaira(d.naira) : '–'}</td>
