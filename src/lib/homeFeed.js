@@ -60,7 +60,7 @@ const COVERS = [
   ['#2b7bd6', '#1b4f91'],
   ['#d23f74', '#8f2450'],
   ['#0e8f9c', '#0a5e67'],
-  ['#b8860b', '#7a5806'],
+  ['#e39a12', '#a85f05'],
   ['#5b5bd6', '#3a3a99'],
 ]
 export function coverColors(course) {

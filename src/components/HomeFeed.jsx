@@ -433,19 +433,28 @@ function Tile({ course, title, meta, badge, onOpen }) {
   return (
     <li className="w-36 shrink-0 snap-start sm:w-40">
       <button type="button" onClick={onOpen} className="group block w-full text-left">
+        {/* Lit from the top left, with a glow in its own colour, and a sheen that sweeps across on hover. */}
         <span
-          className="relative flex aspect-[10/11] flex-col justify-end overflow-hidden rounded-2xl p-3 text-white shadow-card transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-card-hover"
-          style={{ backgroundImage: `linear-gradient(150deg, ${from}, ${to})` }}
+          className="relative flex aspect-[10/11] flex-col justify-end overflow-hidden rounded-2xl p-3 text-white ring-1 ring-white/15 ring-inset transition duration-300 group-hover:-translate-y-1 group-hover:scale-[1.02] group-active:scale-[0.98]"
+          style={{
+            backgroundImage: `radial-gradient(120% 85% at 0% 0%, rgb(255 255 255 / 0.3), transparent 55%), linear-gradient(150deg, color-mix(in srgb, ${from} 80%, white), ${from} 40%, ${to})`,
+            boxShadow: `0 12px 24px -12px ${to}, 0 2px 6px -2px rgb(0 0 0 / 0.2)`,
+          }}
         >
-          <span className="absolute -top-6 -right-6 size-24 rounded-full bg-white/10" aria-hidden />
-          <span className="absolute top-10 -right-3 size-12 rounded-full bg-white/10" aria-hidden />
+          <span className="absolute -top-8 -right-8 size-28 rounded-full bg-white/15 transition duration-500 group-hover:scale-110" aria-hidden />
+          <span className="absolute top-12 -right-2 size-12 rounded-full bg-white/15" aria-hidden />
+          <span className="absolute -bottom-10 -left-6 size-24 rounded-full bg-black/10" aria-hidden />
+          <span
+            className="absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-0 transition-all duration-700 group-hover:left-[120%] group-hover:opacity-100"
+            aria-hidden
+          />
           {badge && (
-            <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 text-[11px] font-semibold backdrop-blur-sm">
+            <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold ring-1 ring-white/25 backdrop-blur-sm">
               <NotebookPen className="size-3" aria-hidden />
               {badge}
             </span>
           )}
-          <span className="text-2xl leading-none font-extrabold tracking-tight">{course || 'Pack'}</span>
+          <span className="relative text-2xl leading-none font-extrabold tracking-tight [text-shadow:0_1px_8px_rgb(0_0_0/0.18)]">{course || 'Pack'}</span>
         </span>
         <span className="mt-2 line-clamp-2 block text-sm leading-snug font-semibold text-stone-900 group-hover:text-brand-700">{title}</span>
         <span className="mt-0.5 block truncate text-xs text-stone-500">{meta}</span>
