@@ -8,12 +8,13 @@
 //   GET  /api/referrals?mine=1    the signed-in student's invite link and rewards
 //   …and the ratings and reviews in server/reviews.js (?review=mine,
 //   POST { action: 'review' }, ?reviews=1 for admins), and ?sales=1 for admins
-//   (server/sales.js), here to save a function.
+//   (server/sales.js) and ?daily=1 (server/daily.js), here to save a function.
 //
 // Attribution is first-touch: the link a student first arrived through is
 // remembered in their browser, sent with their first sign-in, and kept on the
 // account, so their later payments count for that link. Students without one
 // count as "direct".
+import { countDaily, dailyReport } from './daily.js'
 import { salesReport } from './sales.js'
 import { getSessionUser } from './auth.js'
 import { sendJson } from './http.js'
@@ -52,6 +53,7 @@ export async function recordSignup(store, userId, ref) {
   const source = cleanRef(ref) ?? DIRECT
   await store.setJson(`studypack:account:${userId}:ref`, source)
   await bump(store, source, 'signups')
+  await countDaily(store, 'signups')
   await recordInvitedSignup(store, userId, source)
 }
 
@@ -61,6 +63,8 @@ export async function recordPayment(store, userId, amountNaira) {
   const source = (await store.getJson(`studypack:account:${userId}:ref`)) ?? DIRECT
   await bump(store, source, 'payments')
   await bump(store, source, 'revenue', Math.round(amountNaira))
+  await countDaily(store, 'payments')
+  await countDaily(store, 'naira', amountNaira)
   const first = await store.claim(`studypack:account:${userId}:paid`, NO_EXPIRY)
   if (first) await bump(store, source, 'payers')
   return first
@@ -107,6 +111,7 @@ export async function handleReferralRequest(req, res, body, { store, getUser = g
       }
       if (!isAdmin(user, env)) return sendJson(res, 403, { error: 'Only StudyPack’s admins can see this.' })
       if (params.has('reviews')) return sendJson(res, 200, await listReviews(store))
+      if (params.has('daily')) return sendJson(res, 200, await dailyReport(store))
       if (params.has('sales')) return sendJson(res, 200, await salesReport(store))
       return sendJson(res, 200, { rows: await referralStats(store) })
     }

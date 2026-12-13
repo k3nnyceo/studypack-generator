@@ -28,6 +28,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { waitUntil } from '@vercel/functions'
 import { getSessionUser } from './auth.js'
 import { getDefaults } from './billing.js'
+import { countDaily } from './daily.js'
 import { sendJson } from './http.js'
 import { jobStoreFromEnv } from './jobs.js'
 import { nairaPerUsd, plansFromEnv } from './plans.js'
@@ -116,7 +117,7 @@ export async function handleStudyGuideRequest(
   // Only as many diagram pages as the plan and allowance take (best first).
   const pictures = images.slice(0, slot.pictures ?? 0).sort((a, b) => a.ref - b.ref)
   if (pictures.length < images.length) console.log(`[study-guide] ${images.length - pictures.length} of ${images.length} diagram pages left out (plan or allowance)`)
-  runInBackground(runJob({ jobId, startedAt, owner: user.id, text, fileName, images: pictures, slot, jobs, generate, theory: plan.theory, fast: plan.fastModel }))
+  runInBackground(runJob({ jobId, startedAt, owner: user.id, text, fileName, images: pictures, slot, jobs, generate, theory: plan.theory, fast: plan.fastModel, store, counts: 'packs' }))
   sendJson(res, 202, { jobId })
 }
 
@@ -165,11 +166,12 @@ async function startSolve(res, user, body, { store, meter, jobs, solve, solveOne
   const generate = single
     ? ({ images, fast, signal, onCost }) => solveOne({ image: images[0], text, focus, fast, signal, onCost })
     : ({ images, fileName, fast, signal, onCost }) => solve({ images, fileName, fast, signal, onCost })
-  runInBackground(runJob({ jobId, startedAt, owner: user.id, text: '', fileName, images, slot, jobs, generate, theory: false, fast: plan.fastModel }))
+  runInBackground(runJob({ jobId, startedAt, owner: user.id, text: '', fileName, images, slot, jobs, generate, theory: false, fast: plan.fastModel, store, counts: 'solves' }))
   sendJson(res, 202, { jobId })
 }
 
-async function runJob({ jobId, startedAt, owner, text, fileName, images, slot, jobs, generate, theory, fast }) {
+// `counts` names the admin day-by-day number a finished job adds to (server/daily.js).
+async function runJob({ jobId, startedAt, owner, text, fileName, images, slot, jobs, generate, theory, fast, store, counts }) {
   // The visitor's Cancel arrives as a separate request, recorded in the store.
   const abort = new AbortController()
   const cancelCheck = setInterval(async () => {
@@ -182,6 +184,7 @@ async function runJob({ jobId, startedAt, owner, text, fileName, images, slot, j
     const guide = await generate({ text, fileName, images, theory, fast, signal: abort.signal, onCost: (usd) => (cost = usd) })
     await slot.settle(cost).catch((e) => console.error('[study-guide] Could not record usage:', e.message))
     await jobs.set(jobId, { status: 'done', startedAt, owner, guide })
+    await countDaily(store, counts)
   } catch (err) {
     await slot.release().catch((e) => console.error('[study-guide] Could not release usage slot:', e.message))
     if (abort.signal.aborted) {

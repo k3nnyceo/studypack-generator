@@ -44,6 +44,7 @@ export default function ReferralStats() {
         </div>
       </div>
 
+      <Daily />
       <Sales />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -130,6 +131,109 @@ export default function ReferralStats() {
       <Reviews />
       <BankModeration />
     </div>
+  )
+}
+
+// Day by day in Lagos time (server/daily.js): sign-ups, packs made, papers
+// solved and payments, with this week against last week, to see whether a
+// post or an ad did anything. Counting started in December 2026.
+function Daily() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(true)
+  const fetchDaily = useCallback(() => {
+    fetch('/api/referrals?daily=1', { cache: 'no-store' })
+      .then(async (res) => {
+        const d = await res.json().catch(() => null)
+        if (!res.ok || !d) throw new Error(d?.error || 'Couldn’t load the daily numbers.')
+        setData(d)
+        setError('')
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setBusy(false))
+  }, [])
+  useEffect(() => {
+    fetchDaily()
+  }, [fetchDaily])
+  const load = () => {
+    setBusy(true)
+    fetchDaily()
+  }
+
+  const week = (from, key) => (data?.days ?? []).slice(from, from + 7).reduce((n, d) => n + d[key], 0)
+  const vs = (key, fmt = (n) => n) => `${fmt(week(7, key))} the week before`
+  const tiles = data
+    ? [
+        ['Sign-ups', week(0, 'signups'), vs('signups')],
+        ['Packs made', week(0, 'packs'), vs('packs')],
+        ['Papers solved', week(0, 'solves'), vs('solves')],
+        ['Revenue', formatNaira(week(0, 'naira')), vs('naira', formatNaira)],
+      ]
+    : []
+  const most = Math.max(1, ...(data?.days ?? []).map((d) => d.signups))
+  const label = (day, i) =>
+    i === 0 ? 'Today' : i === 1 ? 'Yesterday' : new Date(`${day}T12:00:00Z`).toLocaleDateString('en-NG', { weekday: 'short', day: 'numeric', timeZone: 'UTC' })
+
+  return (
+    <section aria-labelledby="daily-heading" className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 id="daily-heading" className="text-xl font-bold text-stone-900">
+            Day by day
+          </h2>
+          <p className="mt-0.5 text-sm text-stone-500">Last 7 days, Lagos time.</p>
+        </div>
+        <Button size="sm" variant="ghost" icon={busy ? Loader2 : RefreshCw} onClick={load} disabled={busy}>
+          Refresh
+        </Button>
+      </div>
+      {error && <p className="text-sm text-rose-700">{error}</p>}
+      {data && (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {tiles.map(([name, value, note]) => (
+              <div key={name} className="card p-4">
+                <p className="text-xs font-semibold tracking-wide text-stone-500 uppercase">{name}</p>
+                <p className="mt-1 truncate text-2xl font-bold text-stone-900 tabular-nums">{value}</p>
+                <p className="text-xs text-stone-500">{note}</p>
+              </div>
+            ))}
+          </div>
+          <div className="card overflow-x-auto p-0">
+            <table className="w-full text-sm">
+              <caption className="sr-only">The last 14 days, newest first</caption>
+              <thead className="border-b border-stone-200 text-left text-xs font-semibold tracking-wide text-stone-500 uppercase">
+                <tr>
+                  <th className="px-3 py-3 sm:px-4">Day</th>
+                  <th className="px-1.5 py-3 sm:px-4">Sign-ups</th>
+                  <th className="px-1.5 py-3 text-right sm:px-4">Packs</th>
+                  <th className="px-1.5 py-3 text-right sm:px-4">Solves</th>
+                  <th className="px-3 py-3 text-right sm:px-4">Paid</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100 tabular-nums">
+                {data.days.map((d, i) => (
+                  <tr key={d.day} className={i === 7 ? 'border-t-2 border-stone-200' : undefined}>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-stone-700 sm:px-4">{label(d.day, i)}</td>
+                    <td className="px-1.5 py-2.5 sm:px-4">
+                      <span className="flex items-center gap-2">
+                        <span className="w-6 text-right font-semibold text-stone-900">{d.signups}</span>
+                        <span className="h-2 w-10 shrink-0 sm:w-16" aria-hidden>
+                          <span className="block h-2 rounded-full bg-brand-500" style={{ width: `${(d.signups / most) * 100}%` }} />
+                        </span>
+                      </span>
+                    </td>
+                    <td className="px-1.5 py-2.5 text-right sm:px-4">{d.packs}</td>
+                    <td className="px-1.5 py-2.5 text-right sm:px-4">{d.solves}</td>
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap sm:px-4">{d.naira ? formatNaira(d.naira) : '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   )
 }
 
