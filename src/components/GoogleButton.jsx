@@ -23,5 +23,14 @@ export default function GoogleButton({ text = 'signin_with', size = 'large', typ
 
   if (error) return <p className="text-sm text-rose-700">{error}</p>
   // Reserves the button's height so the layout doesn't jump when it appears.
-  return <div ref={ref} className={`${size === 'large' ? 'min-h-10' : 'min-h-8'} ${className}`} />
+  // Google's button is a frame in a light colour scheme. In dark mode a
+  // mismatched frame gets a solid white box behind it, so this area stays
+  // light (the frame turns transparent) and is rounded off to the pill.
+  return (
+    <div
+      ref={ref}
+      style={{ colorScheme: 'light' }}
+      className={`w-fit overflow-hidden rounded-full ${size === 'large' ? 'min-h-10' : 'min-h-8'} ${className}`}
+    />
+  )
 }
