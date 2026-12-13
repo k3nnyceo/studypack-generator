@@ -48,3 +48,17 @@ test('visitToCount: once a day, new only the first time', async () => {
   assert.deepEqual(visitToCount('2026-12-12', '2026-12-13'), { isNew: false })
   assert.equal(visitToCount('2026-12-13', '2026-12-13'), null)
 })
+
+test('one address can only add so many visits a day; others still count', async () => {
+  const { handleReferralRequest, VISITS_PER_ADDRESS } = await import('./referrals.js')
+  const store = memoryStore()
+  const res = () => ({ statusCode: 0, setHeader() {}, end() {}, writeHead(code) { this.statusCode = code } })
+  const from = (ip) => ({ method: 'POST', url: '/api/referrals', headers: { 'x-forwarded-for': ip } })
+  for (let i = 0; i < VISITS_PER_ADDRESS + 5; i++) await handleReferralRequest(from('1.2.3.4'), res(), { action: 'visit', new: true }, { store })
+  await handleReferralRequest(from('1.2.3.4'), res(), { ref: 'x-ad1' }, { store })
+  await handleReferralRequest(from('5.6.7.8'), res(), { action: 'visit', new: true }, { store })
+  await handleReferralRequest(from('5.6.7.8'), res(), { ref: 'x-ad1' }, { store })
+  const { days } = await dailyReport(store, 1)
+  assert.equal(days[0].visits, VISITS_PER_ADDRESS + 1)
+  assert.equal(await store.get('studypack:ref:x-ad1:visits'), 1)
+})

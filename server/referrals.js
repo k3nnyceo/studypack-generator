@@ -18,7 +18,8 @@
 import { countDaily, dailyReport } from './daily.js'
 import { salesReport } from './sales.js'
 import { getSessionUser } from './auth.js'
-import { sendJson } from './http.js'
+import { hashedIp, sendJson } from './http.js'
+import { lagosDay } from '../src/lib/streak.js'
 import { inviteSummary, isInviteRef, recordInvitedSignup } from './invites.js'
 import { listReviews, myReview, saveReview } from './reviews.js'
 import { activeSubscription, getSubscription } from './subscriptions.js'
@@ -28,6 +29,18 @@ const DIRECT = 'direct'
 const NO_EXPIRY = 10 * 365 * 24 * 60 * 60
 const REFS_KEY = 'studypack:refs'
 const counter = (ref, name) => `studypack:ref:${ref}:${name}`
+// Visits one address can add per Lagos day, so a script can't inflate Stats.
+// Generous, because mobile networks put many students behind one address.
+export const VISITS_PER_ADDRESS = 40
+
+async function visitAllowed(store, req, env, now = Date.now()) {
+  try {
+    const seen = await store.add(`studypack:visitcap:${lagosDay(now)}:${hashedIp(req, env)}`, 1, 2 * 24 * 60 * 60)
+    return seen <= VISITS_PER_ADDRESS
+  } catch {
+    return true // a limit that can't be checked shouldn't lose real visits
+  }
+}
 
 // A clean link code, or null.
 export function cleanRef(value) {
@@ -96,13 +109,14 @@ export async function handleReferralRequest(req, res, body, { store, getUser = g
     }
     // A browser's first visit today (src/lib/referral.js countVisit).
     if (req.method === 'POST' && body?.action === 'visit') {
+      if (!(await visitAllowed(store, req, env))) return sendJson(res, 200, { ok: true })
       await countDaily(store, 'visits')
       if (body.new === true) await countDaily(store, 'newVisitors')
       return sendJson(res, 200, { ok: true })
     }
     if (req.method === 'POST') {
       const ref = cleanRef(body?.ref)
-      if (ref) await bump(store, ref, 'visits')
+      if (ref && (await visitAllowed(store, req, env))) await bump(store, ref, 'visits')
       return sendJson(res, 200, { ok: true })
     }
     if (req.method === 'GET') {
