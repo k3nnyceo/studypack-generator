@@ -91,7 +91,7 @@ export default function Landing({
           greeting
         ) : (
           <>
-        <Badge tone="brand" className="mb-6 px-3 py-1">
+        <Badge tone="brand" className="mb-4 px-3 py-1 sm:mb-6">
           <Lock className="size-3" strokeWidth={2.75} aria-hidden />
           {/* With AI on, extracted text goes to Claude, so only claim what stays true. */}
           {AI_GENERATION_ENABLED
@@ -105,14 +105,14 @@ export default function Landing({
           </span>{' '}
           you’ll actually use
         </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-pretty text-stone-600">
+        <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-pretty text-stone-600 sm:mt-6 sm:text-lg">
           Summaries, key definitions, worked examples, flashcards and quizzes, all built from your own course
           material.
         </p>
           </>
         )}
 
-        <div className={home ? 'mt-5 text-left' : 'mt-10 text-left'}>
+        <div className={home ? 'mt-5 text-left' : 'mt-6 text-left sm:mt-10'}>
           <UploadDropzone onFile={onFile} disabled={status === 'parsing'} compact={home} />
         </div>
 
@@ -121,10 +121,10 @@ export default function Landing({
           className={
             home
               ? 'no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [&>button]:shrink-0'
-              : 'mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-2.5'
+              : 'mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-2.5 sm:mt-6'
           }
         >
-          {!home && <span className="w-full text-sm text-stone-500 sm:w-auto sm:pr-1">No notes handy?</span>}
+          {!home && <span className="w-full text-sm text-stone-500 max-sm:hidden sm:w-auto sm:pr-1">No notes handy?</span>}
           {!home && (
             <Button variant="soft" icon={Sparkles} onClick={onTrySample} disabled={status === 'parsing'}>
               Try a sample study pack

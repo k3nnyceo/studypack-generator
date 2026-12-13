@@ -72,7 +72,7 @@ export default function UploadDropzone({ onFile, disabled, compact = false }) {
         </div>
       ) : (
       <div
-        className={`flex flex-col items-center justify-center rounded-[1.25rem] border-2 border-dashed px-6 py-12 text-center transition duration-300 sm:py-14 ${
+        className={`flex flex-col items-center justify-center rounded-[1.25rem] border-2 border-dashed px-6 py-7 text-center transition duration-300 sm:py-14 ${
           isDragging
             ? 'border-brand-400 bg-brand-50'
             : 'border-stone-200 bg-stone-50/60 group-hover:border-brand-300 group-hover:bg-brand-50/40'
@@ -85,14 +85,26 @@ export default function UploadDropzone({ onFile, disabled, compact = false }) {
         >
           <CloudUpload className="size-7" strokeWidth={2} aria-hidden />
         </span>
-        <p className="mt-5 text-lg font-semibold text-stone-900">
-          {isDragging ? 'Drop to upload' : 'Drag & drop your lecture notes'}
+        {/* Phones and tablets can't drag files in, so they're told to tap. */}
+        <p className="mt-4 text-lg font-semibold text-stone-900 sm:mt-5">
+          {isDragging ? (
+            'Drop to upload'
+          ) : (
+            <>
+              <span className="pointer-coarse:hidden">Drag &amp; drop your lecture notes</span>
+              <span className="hidden pointer-coarse:inline">Upload your lecture notes</span>
+            </>
+          )}
         </p>
         <p className="mt-1 text-sm text-stone-500">
-          or <span className="font-semibold text-brand-600 underline-offset-4 group-hover:underline">browse files</span>{' '}
+          <span className="pointer-coarse:hidden">or </span>
+          <span className="font-semibold text-brand-600 underline-offset-4 group-hover:underline">
+            <span className="pointer-coarse:hidden">browse files</span>
+            <span className="hidden pointer-coarse:inline">Tap to choose a file</span>
+          </span>{' '}
           · up to 100 MB
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2 text-xs font-semibold">
+        <div className="mt-4 flex sm:mt-6 flex-wrap justify-center gap-2 text-xs font-semibold">
           {FORMATS.map((f) => (
             <span key={f.label} className={`rounded-full px-3 py-1 ring-1 ring-inset ${f.className}`}>
               {f.label}
