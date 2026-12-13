@@ -105,6 +105,30 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
     setOpenId(id)
     window.scrollTo({ top: 0 })
   })
+  // An open paper is its own step in the browser history, so Back (the
+  // header arrow, or the phone's back button) returns to the list of papers.
+  const paperOpen = Boolean(bank) || papers.some((p) => p.id === openId)
+  useEffect(() => {
+    if (!paperOpen) return
+    if (!window.history.state?.paperOpen) {
+      window.history.pushState({ ...window.history.state, paperOpen: true, depth: (window.history.state?.depth ?? 0) + 1 }, '')
+    }
+    function onPopState(e) {
+      if (e.state?.paperOpen) return
+      setBank(null)
+      setOpenId(null)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [paperOpen])
+  // "All papers" steps back through that history entry when there is one.
+  const closePaper = () => {
+    if (window.history.state?.paperOpen) window.history.back()
+    else {
+      setBank(null)
+      setOpenId(null)
+    }
+  }
   const openedRef = useRef(onPaperOpened)
   useEffect(() => {
     if (!paperId) return
@@ -118,7 +142,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
     if (bank.status !== 'ready') {
       return (
         <div className="mx-auto max-w-3xl space-y-6">
-          <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={() => setBank(null)}>
+          <Button size="sm" variant="ghost" icon={ArrowLeft} onClick={closePaper}>
             All papers
           </Button>
           {bank.status === 'loading' ? (
@@ -140,7 +164,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
         inviteCode={inviteCode}
         entries={entries}
         onOpenPack={onOpenPack}
-        onBack={() => setBank(null)}
+        onBack={closePaper}
         bar={
           <BankPaperBar
             paper={bank.paper}
@@ -166,7 +190,7 @@ export default function PastQuestions({ signedIn, authReady, online, entries, ca
         inviteCode={inviteCode}
         entries={entries}
         onOpenPack={onOpenPack}
-        onBack={() => setOpenId(null)}
+        onBack={closePaper}
         onDelete={() => {
           setPapers(removeSolved(open.id))
           setOpenId(null)
