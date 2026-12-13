@@ -71,7 +71,7 @@ function SignInMenu({ wide }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap text-stone-800 ring-1 ring-stone-300 transition hover:bg-stone-50"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-sm font-semibold whitespace-nowrap text-white shadow-brand transition hover:bg-brand-700 active:scale-[0.98]"
       >
         <LogIn className="size-4" strokeWidth={2.25} aria-hidden />
         Sign in

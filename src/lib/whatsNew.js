@@ -7,6 +7,11 @@
 // link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
 export const announcements = (discordUrl) => [
   {
+    id: '2026-12-back-arrow',
+    title: 'A back arrow at the top',
+    body: 'Tap the arrow beside the StudyPack logo to go back to the screen you were just on, instead of all the way Home.',
+  },
+  {
     id: '2026-12-course-colours',
     title: 'Each course has its own colour',
     body: 'Open a study pack and it takes its course’s colour, the same as its cover on Home, so you can tell courses apart at a glance.',

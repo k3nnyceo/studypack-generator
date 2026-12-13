@@ -1,4 +1,4 @@
-import { BookOpen, FileText, Layers, Library, ListChecks, Moon, Network, PenLine, Plus, Sun, Timer, TrendingUp } from 'lucide-react'
+import { ArrowLeft, BookOpen, FileText, Layers, Library, ListChecks, Moon, Network, PenLine, Plus, Sun, Timer, TrendingUp } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { clock } from '../lib/focus.js'
 import { useTheme } from '../lib/theme.js'
@@ -54,14 +54,17 @@ export default function AppHeader({
   return (
     <header ref={bar} className="sticky top-0 z-30 border-b border-stone-200/80 bg-white/75 backdrop-blur-xl backdrop-saturate-150">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 xl:gap-x-6 px-4 py-3 sm:px-6">
-        <button
-          type="button"
-          onClick={() => onNavigate('home')}
-          aria-label="StudyPack home"
-          className="-m-1 rounded-xl p-1 transition hover:opacity-85"
-        >
-          <Logo compact={showNew} />
-        </button>
+        <div className="flex items-center gap-2">
+          {view !== 'home' && <BackButton onHome={() => onNavigate('home')} />}
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            aria-label="StudyPack home"
+            className="-m-1 rounded-xl p-1 transition hover:opacity-85"
+          >
+            <Logo compact={showNew} />
+          </button>
+        </div>
 
         {showTabs && (
           <nav
@@ -112,34 +115,36 @@ export default function AppHeader({
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <InstallButton />
-          {/* Today, with the focus timer's countdown while a session runs.
-              On phones it and Library are in the tab bar (BottomNav.jsx). */}
+          {/* Today, with the focus timer's countdown while a session runs, and
+              Library, side by side in one pill like the study tabs.
+              On phones they're in the tab bar (BottomNav.jsx). */}
+          <nav aria-label="Your study" className="hidden items-center gap-1 rounded-xl bg-stone-100/80 p-1 ring-1 ring-stone-200/60 md:flex">
           <button
             type="button"
             onClick={() => onNavigate('today')}
             aria-current={view === 'today' ? 'page' : undefined}
-            className={`hidden h-8 md:inline-flex items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition ${
               view === 'today'
-                ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200'
+                ? 'bg-white text-stone-900 shadow-card ring-1 ring-stone-200/80'
                 : focusTimer
                   ? 'bg-brand-600 text-white hover:bg-brand-700'
-                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                  : 'text-stone-600 hover:bg-white/70 hover:text-stone-900'
             }`}
           >
-            <Timer className="size-4" strokeWidth={2.25} aria-hidden />
+            <Timer className={`size-4 ${view === 'today' ? 'text-brand-600' : ''}`} strokeWidth={2.25} aria-hidden />
             {focusTimer ? <span className="tabular-nums">{focusTimer.paused ? 'Paused' : clock(focusTimer.remainingMs)}</span> : <span className={showTabs ? 'sr-only xl:not-sr-only' : undefined}>Today</span>}
           </button>
           <button
             type="button"
             onClick={() => onNavigate('library')}
             aria-current={view === 'library' ? 'page' : undefined}
-            className={`hidden h-8 md:inline-flex items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition ${
               view === 'library'
-                ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200'
-                : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                ? 'bg-white text-stone-900 shadow-card ring-1 ring-stone-200/80'
+                : 'text-stone-600 hover:bg-white/70 hover:text-stone-900'
             }`}
           >
-            <Library className="size-4" strokeWidth={2.25} aria-hidden />
+            <Library className={`size-4 ${view === 'library' ? 'text-brand-600' : ''}`} strokeWidth={2.25} aria-hidden />
             <span className={showTabs ? 'sr-only xl:not-sr-only' : undefined}>Library</span>
             {libraryCount > 0 && (
               <span className="rounded-md bg-stone-200/70 px-1.5 py-0.5 text-[11px] leading-none font-bold text-stone-600 tabular-nums">
@@ -147,6 +152,7 @@ export default function AppHeader({
               </span>
             )}
           </button>
+          </nav>
           {showNew && (
             <Button size="sm" icon={Plus} onClick={onReset}>
               New
@@ -171,9 +177,25 @@ function ThemeToggle() {
       onClick={toggle}
       aria-label={label}
       title={label}
-      className="flex size-9 shrink-0 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-100 hover:text-stone-900"
+      className="flex size-9 shrink-0 items-center justify-center rounded-full text-stone-500 ring-1 ring-stone-200 transition hover:bg-stone-100 hover:text-stone-900"
     >
       <Icon className="size-[18px]" strokeWidth={2.25} aria-hidden />
+    </button>
+  )
+}
+
+// Back to the previous StudyPack screen (App.jsx's navigate counts them), or
+// home when this visit started here, rather than leaving StudyPack.
+function BackButton({ onHome }) {
+  return (
+    <button
+      type="button"
+      onClick={() => (window.history.state?.depth > 0 ? window.history.back() : onHome())}
+      aria-label="Back"
+      title="Back"
+      className="flex size-9 shrink-0 items-center justify-center rounded-full text-stone-600 ring-1 ring-stone-200 transition hover:bg-stone-100 hover:text-stone-900 active:scale-95"
+    >
+      <ArrowLeft className="size-[18px]" strokeWidth={2.25} aria-hidden />
     </button>
   )
 }

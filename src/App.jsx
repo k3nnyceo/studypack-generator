@@ -338,7 +338,9 @@ export default function App() {
     })
 
   function navigate(next) {
-    if (next !== view) window.history.pushState({ view: next }, '', urlFor(next))
+    // `depth` counts the screens opened in StudyPack this visit, so the header's
+    // back arrow knows whether there's a StudyPack screen to go back to.
+    if (next !== view) window.history.pushState({ view: next, depth: (window.history.state?.depth ?? 0) + 1 }, '', urlFor(next))
     setView(next)
     window.scrollTo({ top: 0 })
   }
