@@ -1,6 +1,6 @@
 import { ArrowLeft, BookMarked, Building2, Camera, Check, CheckCircle2, FileQuestion, Lightbulb, Loader2, NotebookPen, Play, RotateCcw, Sparkles, Trash2, Upload, Users, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { courseCode, coverColors } from '../lib/homeFeed.js'
+import { courseCode, coverColors, coverStyle } from '../lib/homeFeed.js'
 import { paperKey, readPaper, rememberPaper, savePaper } from '../lib/resume.js'
 import { formatResetTime } from '../lib/billing.js'
 import { MAX_PAPER_PAGES, packToRevise, paperPages, pendingSolve, readSolved, removeSolved, saveSolved, solvePaper, solveQuestion, updateSolved, waitForSolve } from '../lib/pastQuestions.js'
@@ -470,7 +470,7 @@ function Solved({ paper, progressKey, inviteCode, entries, onOpenPack, onBack, o
       )}
 
       <section className="card overflow-hidden" aria-labelledby="paper-title">
-        <div className="relative flex h-32 items-end overflow-hidden p-5 text-white sm:h-40" style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}>
+        <div className="relative flex h-32 items-end overflow-hidden p-5 text-white sm:h-40" style={coverStyle(from, to, { shadow: false })}>
           <span className="absolute -top-10 -right-10 size-40 rounded-full bg-white/10" aria-hidden />
           <span className="absolute top-12 right-16 size-16 rounded-full bg-white/10" aria-hidden />
           {(paper.practice || bar) && (

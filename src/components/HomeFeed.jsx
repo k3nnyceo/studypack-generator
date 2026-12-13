@@ -6,7 +6,7 @@ import { countdownText, examCards, examDate } from '../lib/examPlan.js'
 import { useWeakTopics } from '../lib/useWeakTopics.js'
 import { eveFocus } from '../lib/weakTopics.js'
 import { buildFlashcards } from '../lib/flashcards.js'
-import { courseCode, coverColors, withoutCode, defaultLevel, firstName, greeting, hide, levelsIn, papersAt, readHidden } from '../lib/homeFeed.js'
+import { courseCode, coverColors, coverStyle, withoutCode, defaultLevel, firstName, greeting, hide, levelsIn, papersAt, readHidden } from '../lib/homeFeed.js'
 import { readSolved } from '../lib/pastQuestions.js'
 import { readLast, resumeItem } from '../lib/resume.js'
 import { WithInstall } from './InstallApp.jsx'
@@ -179,8 +179,8 @@ export function HomeExams({ exams, entries, online, onOpenPack, onOpenPaper, onO
             <li key={exam.id} className="card p-3">
               <div className="flex items-center gap-3">
                 <span
-                  className="flex size-14 shrink-0 items-end overflow-hidden rounded-xl p-2 text-sm leading-none font-extrabold text-white"
-                  style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
+                  className="flex size-14 shrink-0 items-end overflow-hidden rounded-xl p-2 text-sm leading-none font-extrabold text-white ring-1 ring-white/15 ring-inset"
+                  style={coverStyle(from, to)}
                   aria-hidden
                 >
                   {exam.code}
@@ -232,7 +232,7 @@ function ExamEve({ exam, entries, online, onOpenPack, onOpenPaper, onPractiseTop
     else onOpenPack(action.entry)
   }
   return (
-    <div className="relative overflow-hidden rounded-3xl p-5 text-white shadow-card" style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}>
+    <div className="relative overflow-hidden rounded-3xl p-5 text-white shadow-card" style={coverStyle(from, to)}>
       <span className="absolute -top-10 -right-10 size-40 rounded-full bg-white/10" aria-hidden />
       <p className="relative text-sm font-semibold text-white/85">Exam {exam.daysLeft === 0 ? 'today' : 'tomorrow'} · {examDate(exam.date)}</p>
       <p className="relative mt-1 text-2xl font-extrabold tracking-tight">
@@ -317,8 +317,8 @@ export function HomePickUp({ entries, onOpenPack, onOpenPaper, className = '' })
       </h2>
       <button type="button" onClick={open} className="card group flex w-full items-center gap-3 p-3 text-left transition hover:ring-brand-300">
         <span
-          className="flex size-16 shrink-0 items-end overflow-hidden rounded-xl p-2 text-sm leading-none font-extrabold text-white"
-          style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
+          className="flex size-16 shrink-0 items-end overflow-hidden rounded-xl p-2 text-sm leading-none font-extrabold text-white ring-1 ring-white/15 ring-inset transition duration-300 group-hover:scale-105"
+          style={coverStyle(from, to)}
           aria-hidden
         >
           {course || (pack ? 'Pack' : 'Paper')}
@@ -436,10 +436,7 @@ function Tile({ course, title, meta, badge, onOpen }) {
         {/* Lit from the top left, with a glow in its own colour, and a sheen that sweeps across on hover. */}
         <span
           className="relative flex aspect-[10/11] flex-col justify-end overflow-hidden rounded-2xl p-3 text-white ring-1 ring-white/15 ring-inset transition duration-300 group-hover:-translate-y-1 group-hover:scale-[1.02] group-active:scale-[0.98]"
-          style={{
-            backgroundImage: `radial-gradient(120% 85% at 0% 0%, rgb(255 255 255 / 0.3), transparent 55%), linear-gradient(150deg, color-mix(in srgb, ${from} 80%, white), ${from} 40%, ${to})`,
-            boxShadow: `0 12px 24px -12px ${to}, 0 2px 6px -2px rgb(0 0 0 / 0.2)`,
-          }}
+          style={coverStyle(from, to)}
         >
           <span className="absolute -top-8 -right-8 size-28 rounded-full bg-white/15 transition duration-500 group-hover:scale-110" aria-hidden />
           <span className="absolute top-12 -right-2 size-12 rounded-full bg-white/15" aria-hidden />

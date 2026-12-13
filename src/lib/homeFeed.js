@@ -70,6 +70,15 @@ export function coverColors(course) {
   return COVERS[h % COVERS.length]
 }
 
+// A cover's background: the course colours, lit from the top-left corner.
+// `shadow` adds a glow underneath in the cover's own colour.
+export function coverStyle(from, to, { shadow = true } = {}) {
+  return {
+    backgroundImage: `radial-gradient(120% 85% at 0% 0%, rgb(255 255 255 / 0.3), transparent 55%), linear-gradient(150deg, color-mix(in srgb, ${from} 80%, white), ${from} 40%, ${to})`,
+    ...(shadow && { boxShadow: `0 12px 24px -12px ${to}, 0 2px 6px -2px rgb(0 0 0 / 0.2)` }),
+  }
+}
+
 // The glow at the top of the page while a pack is open, in its course's
 // colour: { wash, washDark } for the --wash / --wash-dark CSS variables.
 export function courseWash(course) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { courseCode, courseWash, coverColors, withoutCode, defaultLevel, firstName, greeting, hide, levelOf, levelsIn, papersAt, readHidden } from './homeFeed.js'
+import { courseCode, courseWash, coverColors, coverStyle, withoutCode, defaultLevel, firstName, greeting, hide, levelOf, levelsIn, papersAt, readHidden } from './homeFeed.js'
 
 const store = () => {
   const data = new Map()
@@ -69,4 +69,12 @@ test('courseWash tints with the course cover colour', () => {
   assert.equal(wash, `rgb(${rgb} / 0.3)`)
   assert.equal(washDark, `rgb(${rgb} / 0.3)`)
   assert.deepEqual(courseWash('MTH 101'), courseWash('MTH 202'))
+})
+
+test('coverStyle lights the course colours, with an optional glow', () => {
+  const [from, to] = coverColors('CHM 101')
+  const lit = coverStyle(from, to)
+  assert.ok(lit.backgroundImage.includes(from) && lit.backgroundImage.includes(to))
+  assert.ok(lit.boxShadow.includes(to))
+  assert.equal(coverStyle(from, to, { shadow: false }).boxShadow, undefined)
 })
