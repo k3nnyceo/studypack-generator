@@ -34,6 +34,8 @@ export default function ReferralStats() {
   const clean = code.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)
   const link = `${window.location.origin}/?ref=${clean}`
   const total = (key) => (rows ?? []).reduce((n, r) => n + (r[key] ?? 0), 0)
+  // Sign-ups per visit through the link: which post or ad brings students who stay.
+  const joined = (signups, visits) => (visits ? `${Math.round((signups / visits) * 100)}%` : '–')
 
   return (
     <div className="space-y-8">
@@ -90,12 +92,13 @@ export default function ReferralStats() {
       )}
       {rows && (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[34rem] text-left text-sm">
+          <table className="w-full min-w-[38rem] text-left text-sm">
             <thead className="border-b border-stone-200 text-xs uppercase tracking-wide text-stone-500">
               <tr>
                 <th className="px-4 py-3 font-semibold">Link</th>
                 <th className="px-4 py-3 text-right font-semibold">Visits</th>
                 <th className="px-4 py-3 text-right font-semibold">Sign-ups</th>
+                <th className="px-4 py-3 text-right font-semibold">Joined</th>
                 <th className="px-4 py-3 text-right font-semibold">Paying students</th>
                 <th className="px-4 py-3 text-right font-semibold">Payments</th>
                 <th className="px-4 py-3 text-right font-semibold">Revenue</th>
@@ -107,6 +110,7 @@ export default function ReferralStats() {
                   <td className="px-4 py-3 font-semibold text-stone-900">{r.ref === 'direct' ? 'No link (direct)' : r.ref}</td>
                   <td className="px-4 py-3 text-right">{r.visits ?? '–'}</td>
                   <td className="px-4 py-3 text-right">{r.signups}</td>
+                  <td className="px-4 py-3 text-right text-stone-500">{joined(r.signups, r.visits)}</td>
                   <td className="px-4 py-3 text-right">{r.payers}</td>
                   <td className="px-4 py-3 text-right">{r.payments}</td>
                   <td className="px-4 py-3 text-right">{formatNaira(r.revenue)}</td>
@@ -118,6 +122,7 @@ export default function ReferralStats() {
                 <td className="px-4 py-3">Total</td>
                 <td className="px-4 py-3 text-right">{total('visits')}</td>
                 <td className="px-4 py-3 text-right">{total('signups')}</td>
+                <td className="px-4 py-3 text-right" />
                 <td className="px-4 py-3 text-right">{total('payers')}</td>
                 <td className="px-4 py-3 text-right">{total('payments')}</td>
                 <td className="px-4 py-3 text-right">{formatNaira(total('revenue'))}</td>
