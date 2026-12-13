@@ -6,6 +6,7 @@ import { SkeletonPage } from './components/ui.jsx'
 import AppHeader from './components/AppHeader.jsx'
 import ExtractedPreview from './components/ExtractedPreview.jsx'
 import FeelSettings from './components/FeelSettings.jsx'
+import ReportProblem from './components/ReportProblem.jsx'
 import Flashcards from './components/Flashcards.jsx'
 import GuideHero from './components/GuideHero.jsx'
 import Landing from './components/Landing.jsx'
@@ -1092,8 +1093,9 @@ export default function App() {
             />
           )}
           {view === 'plans' && (
-            <div className="mt-8">
+            <div className="mt-8 space-y-4">
               <FeelSettings />
+              <ReportProblem />
             </div>
           )}
 

@@ -15,6 +15,9 @@ export const SIGN_IN_ENABLED = Boolean(GOOGLE_CLIENT_ID)
 // no Apple button. Setting it up needs an Apple Developer account (RUNBOOK.md).
 export const APPLE_CLIENT_ID = import.meta.env.VITE_APPLE_CLIENT_ID ?? ''
 
+// Where "Something wrong?" emails from the Me screen go. Unset: no link.
+export const CONTACT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(import.meta.env.VITE_CONTACT_EMAIL ?? '') ? import.meta.env.VITE_CONTACT_EMAIL : ''
+
 // StudyPack on X: the footer, the account menu and after a rating.
 export const X_URL = 'https://x.com/studypackhq'
 
