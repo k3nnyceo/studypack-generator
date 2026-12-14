@@ -7,20 +7,12 @@ import AppHeader from './components/AppHeader.jsx'
 import ExtractedPreview from './components/ExtractedPreview.jsx'
 import FeelSettings from './components/FeelSettings.jsx'
 import ReportProblem from './components/ReportProblem.jsx'
-import Flashcards from './components/Flashcards.jsx'
 import GuideHero from './components/GuideHero.jsx'
 import Landing from './components/Landing.jsx'
 import Library from './components/Library.jsx'
 import LoadBoundary from './components/LoadBoundary.jsx'
-import PackLibrary from './components/PackLibrary.jsx'
 import { PastePanel, ScanPanel, YoutubePanel } from './components/ScanPanel.jsx'
 import { youtubeNotes } from './lib/youtube.js'
-import Plans from './components/Plans.jsx'
-import Progress from './components/Progress.jsx'
-import ReferralStats from './components/ReferralStats.jsx'
-import Quiz from './components/Quiz.jsx'
-import StudyGuide from './components/StudyGuide.jsx'
-import Theory from './components/Theory.jsx'
 import Toast from './components/Toast.jsx'
 import Today, { TodayStrip } from './components/Today.jsx'
 import BottomNav from './components/BottomNav.jsx'
@@ -78,6 +70,26 @@ const AskPanel = lazy(() => import('./components/AskPanel.jsx'))
 const PastQuestions = lazy(() => import('./components/PastQuestions.jsx'))
 const ClassBoard = lazy(() => import('./components/ClassBoard.jsx'))
 const MindMap = lazy(() => import('./components/MindMap.jsx'))
+// Screens reached with a tap load then, so the first screen (Landing, Home,
+// Today, Library, upload) isn't held up by code it doesn't show. The service
+// worker still caches them all in the background, so they open offline too.
+const Plans = lazy(() => import('./components/Plans.jsx'))
+const PackLibrary = lazy(() => import('./components/PackLibrary.jsx'))
+const ReferralStats = lazy(() => import('./components/ReferralStats.jsx'))
+// A pack's tabs: when one opens, the rest start loading (preloadPackViews).
+const packViews = {
+  StudyGuide: () => import('./components/StudyGuide.jsx'),
+  Flashcards: () => import('./components/Flashcards.jsx'),
+  Quiz: () => import('./components/Quiz.jsx'),
+  Theory: () => import('./components/Theory.jsx'),
+  Progress: () => import('./components/Progress.jsx'),
+}
+const StudyGuide = lazy(packViews.StudyGuide)
+const Flashcards = lazy(packViews.Flashcards)
+const Quiz = lazy(packViews.Quiz)
+const Theory = lazy(packViews.Theory)
+const Progress = lazy(packViews.Progress)
+const preloadPackViews = () => Object.values(packViews).forEach((load) => load().catch(() => {}))
 
 // How many parts of a long lecture are written at the same time when they're
 // all made at once. Each part is several Claude calls, so more would risk
@@ -803,6 +815,9 @@ export default function App() {
       root.style.removeProperty('--wash-dark')
     }
   }, [washCourse])
+  useEffect(() => {
+    if (isStudyView) preloadPackViews()
+  }, [isStudyView])
 
   function practiseTopic(moduleIndex) {
     const ids = practiceQuestions(questions, moduleIndex, quizResults.results).map((q) => q.id)
@@ -1084,16 +1099,20 @@ export default function App() {
           )}
 
           {view === 'plans' && (
-            <Plans
-              billing={billing.billing}
-              user={auth.user}
-              showSignIn={SIGN_IN_ENABLED && auth.ready}
-              onError={(message) => notify(message, { tone: 'error' })}
-              onRedeemed={(state) => {
-                billing.refresh()
-                notify(`You’re on ${state.plans.find((p) => p.id === state.plan)?.name}. Thank you!`)
-              }}
-            />
+            <LoadBoundary onClose={() => navigate('home')}>
+              <Suspense fallback={<SkeletonPage label="Loading plans" />}>
+                <Plans
+                  billing={billing.billing}
+                  user={auth.user}
+                  showSignIn={SIGN_IN_ENABLED && auth.ready}
+                  onError={(message) => notify(message, { tone: 'error' })}
+                  onRedeemed={(state) => {
+                    billing.refresh()
+                    notify(`You’re on ${state.plans.find((p) => p.id === state.plan)?.name}. Thank you!`)
+                  }}
+                />
+              </Suspense>
+            </LoadBoundary>
           )}
           {view === 'plans' && (
             <div className="mt-8 space-y-4">
@@ -1103,24 +1122,34 @@ export default function App() {
           )}
 
           {view === 'explore' && (
-            <PackLibrary
-              shared={shared}
-              user={auth.user}
-              showSignIn={SIGN_IN_ENABLED && auth.ready}
-              ownPrints={ownPrints}
-              busyId={sharedBusy}
-              error={sharedError}
-              onAdd={addFromShared}
-              onRemove={removeFromShared}
-              highlightId={pendingPack}
-              inviteCode={inviteCode}
-              onNewPack={reset}
-              onOpenPlans={() => navigate('plans')}
-              canUpgrade={Boolean(billing.billing?.paymentsEnabled) && billing.billing?.plan !== 'max'}
-            />
+            <LoadBoundary onClose={() => navigate('home')}>
+              <Suspense fallback={<SkeletonPage label="Loading packs" />}>
+                <PackLibrary
+                  shared={shared}
+                  user={auth.user}
+                  showSignIn={SIGN_IN_ENABLED && auth.ready}
+                  ownPrints={ownPrints}
+                  busyId={sharedBusy}
+                  error={sharedError}
+                  onAdd={addFromShared}
+                  onRemove={removeFromShared}
+                  highlightId={pendingPack}
+                  inviteCode={inviteCode}
+                  onNewPack={reset}
+                  onOpenPlans={() => navigate('plans')}
+                  canUpgrade={Boolean(billing.billing?.paymentsEnabled) && billing.billing?.plan !== 'max'}
+                />
+              </Suspense>
+            </LoadBoundary>
           )}
 
-          {view === 'stats' && auth.user?.isAdmin && <ReferralStats />}
+          {view === 'stats' && auth.user?.isAdmin && (
+            <LoadBoundary onClose={() => navigate('home')}>
+              <Suspense fallback={<SkeletonPage label="Loading stats" />}>
+                <ReferralStats />
+              </Suspense>
+            </LoadBoundary>
+          )}
 
           {view === 'solve' && (
             <LoadBoundary onClose={() => navigate('home')}>
@@ -1232,6 +1261,8 @@ export default function App() {
                 counts={{ flashcards: cards.length, quiz: questions.length, theory: theoryItems.length }}
                 onNavigate={navigate}
               />
+              <LoadBoundary onClose={() => navigate('home')}>
+              <Suspense fallback={<SkeletonPage label="Loading your pack" />}>
               {view === 'guide' && <StudyGuide guide={guide} />}
               {view === 'map' && (
                 <LoadBoundary onClose={() => navigate('guide')}>
@@ -1303,6 +1334,8 @@ export default function App() {
                   onAsk={askAboutTopic}
                 />
               )}
+              </Suspense>
+              </LoadBoundary>
             </div>
             </SourceContext>
           )}
