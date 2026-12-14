@@ -1,9 +1,9 @@
 import { ArrowRight, Megaphone, X } from 'lucide-react'
 import { useState } from 'react'
-import { DISCORD_URL } from '../config.js'
+import { CONTACT_EMAIL, DISCORD_URL } from '../config.js'
 import { announcements, dismiss, nextAnnouncement, readDismissed } from '../lib/whatsNew.js'
 
-const LIST = announcements(DISCORD_URL)
+const LIST = announcements(DISCORD_URL, CONTACT_EMAIL)
 
 // The "New in StudyPack" card (src/lib/whatsNew.js): one announcement, with a
 // link and a close button.

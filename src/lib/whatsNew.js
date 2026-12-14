@@ -4,8 +4,16 @@
 //
 // To announce something, add it to the top of the list with a new id. `view`
 // opens a StudyPack screen; `url` opens a link; `needs` hides an item whose
-// link isn't set up. `discordUrl` is DISCORD_URL from src/config.js.
-export const announcements = (discordUrl) => [
+// link isn't set up. `discordUrl` is DISCORD_URL and `contactEmail` is
+// CONTACT_EMAIL from src/config.js.
+export const announcements = (discordUrl, contactEmail) => [
+  {
+    id: '2026-12-report-problem',
+    title: 'Something wrong? Tell us',
+    body: 'Spotted a mistake or got stuck? On the Me screen, tap Email us. Your phone’s email app opens with a short note to fill in, and it goes straight to the person who builds StudyPack.',
+    cta: { label: 'Open Me', view: 'plans' },
+    needs: contactEmail,
+  },
   {
     id: '2026-12-back-arrow',
     title: 'A back arrow at the top',
