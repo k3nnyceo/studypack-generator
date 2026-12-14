@@ -270,7 +270,7 @@ export default function Flashcards({ cards, modules, reviewed, onReview, onReset
           <div className="perspective-distant">
             <button
               onClick={flip}
-              className={`relative grid w-full cursor-pointer rounded-3xl text-left transition-transform duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] transform-3d focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-reduce:transition-none ${
+              className={`relative grid w-full grid-cols-1 cursor-pointer rounded-3xl text-left transition-transform duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] transform-3d focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-reduce:transition-none ${
                 flipped ? 'rotate-y-180' : ''
               }`}
             >
@@ -379,7 +379,7 @@ function CardFace({ label, moduleTitle, text, emphasis, hint, record, hidden, cl
   return (
     <div
       aria-hidden={hidden}
-      className={`col-start-1 row-start-1 flex min-h-72 flex-col rounded-3xl p-6 shadow-elevated backface-hidden sm:min-h-80 sm:p-8 ${className}`}
+      className={`col-start-1 row-start-1 flex min-h-72 min-w-0 flex-col rounded-3xl p-6 shadow-elevated backface-hidden sm:min-h-80 sm:p-8 ${className}`}
     >
       <div className="flex items-start justify-between gap-4 text-xs font-semibold tracking-[0.06em] uppercase">
         <span

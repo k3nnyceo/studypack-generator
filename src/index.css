@@ -201,6 +201,11 @@ html.dark {
   & .bg-white\/70 {
     background-color: rgb(30 26 24 / 0.75);
   }
+  /* Hovering a white surface lifts it a shade, rather than back to near-white. */
+  & .hover\:bg-white\/90:hover,
+  & .hover\:bg-white\/70:hover {
+    background-color: var(--color-stone-100);
+  }
   & .to-white {
     --tw-gradient-to: var(--surface);
   }
@@ -235,11 +240,15 @@ html.dark {
 
   /* Dark text colours become light ones. */
   & .text-brand-500,
-  & .text-brand-600 {
+  & .text-brand-600,
+  & .hover\:text-brand-600:hover,
+  & .group:hover .group-hover\:text-brand-600 {
     color: #a283f5;
   }
   & .text-brand-700,
-  & .hover\:text-brand-700:hover {
+  & .hover\:text-brand-700:hover,
+  & .group:hover .group-hover\:text-brand-700,
+  & .aria-pressed\:text-brand-700[aria-pressed='true'] {
     color: #c3aefa;
   }
   & .text-brand-800,
@@ -276,7 +285,9 @@ html.dark {
     color: #6ee7b7;
   }
   & .text-rose-600,
-  & .text-rose-700 {
+  & .text-rose-700,
+  & .hover\:text-rose-600:hover,
+  & .focus-visible\:text-rose-600:focus-visible {
     color: #fb7185;
   }
   & .text-rose-900,
@@ -291,7 +302,8 @@ html.dark {
     color: rgb(251 146 60 / 0.8);
   }
   & .text-red-600,
-  & .text-red-700 {
+  & .text-red-700,
+  & .hover\:text-red-600:hover {
     color: #f87171;
   }
   & .text-sky-700 {
