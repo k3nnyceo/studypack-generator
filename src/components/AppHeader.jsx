@@ -71,7 +71,7 @@ export default function AppHeader({
             aria-label="Study views"
             className="order-last w-full lg:order-none lg:mx-auto lg:w-auto"
           >
-            <div role="tablist" className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-stone-100 p-1 ring-1 ring-stone-200/60 lg:inline-grid lg:auto-cols-auto">
+            <div role="tablist" className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-stone-100 p-1 ring-1 ring-stone-200/60 lg:inline-grid dark:bg-white/[0.04] dark:ring-white/10 lg:auto-cols-auto">
               {tabs.map((tab) => {
                 const locked = tab.id !== 'notes' && !guide
                 const active = view === tab.id
@@ -85,12 +85,12 @@ export default function AppHeader({
                     onClick={() => onNavigate(tab.id)}
                     className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-40 md:px-4 lg:px-2.5 ${
                       active
-                        ? 'bg-white text-stone-900 shadow-card ring-1 ring-stone-200/80'
-                        : 'text-stone-600 hover:text-stone-900'
+                        ? 'bg-white text-stone-900 shadow-card ring-1 ring-stone-200/80 dark:bg-brand-500/20! dark:text-white dark:shadow-none dark:ring-brand-400/30'
+                        : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white'
                     }`}
                   >
                     <tab.icon
-                      className={`size-4 ${active ? 'text-brand-600' : ''}`}
+                      className={`size-4 ${active ? 'text-brand-600 dark:text-brand-300' : ''}`}
                       strokeWidth={2.25}
                       aria-hidden
                     />
@@ -118,20 +118,20 @@ export default function AppHeader({
           {/* Today, with the focus timer's countdown while a session runs, and
               Library, side by side in one pill like the study tabs.
               On phones they're in the tab bar (BottomNav.jsx). */}
-          <nav aria-label="Your study" className="hidden items-center gap-1 rounded-xl bg-stone-100/80 p-1 ring-1 ring-stone-200/60 md:flex">
+          <nav aria-label="Your study" className="hidden items-center gap-1 rounded-xl bg-stone-100/80 p-1 ring-1 ring-stone-200/60 md:flex dark:bg-white/[0.04] dark:ring-white/10">
           <button
             type="button"
             onClick={() => onNavigate('today')}
             aria-current={view === 'today' ? 'page' : undefined}
             className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition ${
               view === 'today'
-                ? 'bg-white text-stone-900 shadow-card ring-1 ring-stone-200/80'
+                ? 'bg-white text-stone-900 shadow-card ring-1 ring-stone-200/80 dark:bg-brand-500/20! dark:text-white dark:shadow-none dark:ring-brand-400/30'
                 : focusTimer
                   ? 'bg-brand-600 text-white hover:bg-brand-700'
-                  : 'text-stone-600 hover:bg-white/70 hover:text-stone-900'
+                  : 'text-stone-600 hover:bg-white/70 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-white/[0.07] dark:hover:text-white'
             }`}
           >
-            <Timer className={`size-4 ${view === 'today' ? 'text-brand-600' : ''}`} strokeWidth={2.25} aria-hidden />
+            <Timer className={`size-4 ${view === 'today' ? 'text-brand-600 dark:text-brand-300' : ''}`} strokeWidth={2.25} aria-hidden />
             {focusTimer ? <span className="tabular-nums">{focusTimer.paused ? 'Paused' : clock(focusTimer.remainingMs)}</span> : <span className={showTabs ? 'sr-only xl:not-sr-only' : undefined}>Today</span>}
           </button>
           <button
@@ -140,11 +140,11 @@ export default function AppHeader({
             aria-current={view === 'library' ? 'page' : undefined}
             className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition ${
               view === 'library'
-                ? 'bg-white text-stone-900 shadow-card ring-1 ring-stone-200/80'
-                : 'text-stone-600 hover:bg-white/70 hover:text-stone-900'
+                ? 'bg-white text-stone-900 shadow-card ring-1 ring-stone-200/80 dark:bg-brand-500/20! dark:text-white dark:shadow-none dark:ring-brand-400/30'
+                : 'text-stone-600 hover:bg-white/70 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-white/[0.07] dark:hover:text-white'
             }`}
           >
-            <Library className={`size-4 ${view === 'library' ? 'text-brand-600' : ''}`} strokeWidth={2.25} aria-hidden />
+            <Library className={`size-4 ${view === 'library' ? 'text-brand-600 dark:text-brand-300' : ''}`} strokeWidth={2.25} aria-hidden />
             <span className={showTabs ? 'sr-only xl:not-sr-only' : undefined}>Library</span>
             {libraryCount > 0 && (
               <span className="rounded-md bg-stone-200/70 px-1.5 py-0.5 text-[11px] leading-none font-bold text-stone-600 tabular-nums">
