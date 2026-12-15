@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, ClipboardType, FileQuestion, LibraryBig, MonitorPlay, Layers, ListChecks, Loader2, Lock, Sparkles, TriangleAlert, Upload, X } from 'lucide-react'
+import { ArrowRight, BookOpen, ClipboardType, FileQuestion, GraduationCap, LibraryBig, MonitorPlay, Layers, ListChecks, Loader2, Lock, Sparkles, TriangleAlert, Upload, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { PackCard } from './Library.jsx'
 import { InstallCard } from './InstallApp.jsx'
@@ -47,6 +47,7 @@ export default function Landing({
   onFile,
   onTrySample,
   onBrowseShared,
+  onExams,
   onSolve,
   onPaste,
   onYoutube,
@@ -130,6 +131,9 @@ export default function Landing({
               Try a sample study pack
             </Button>
           )}
+          <Button {...(home ? chip : { variant: 'soft' })} icon={GraduationCap} onClick={onExams} disabled={status === 'parsing'}>
+            JAMB, WAEC & Post-UTME
+          </Button>
           <Button {...chip} icon={LibraryBig} onClick={onBrowseShared} disabled={status === 'parsing'}>
             Browse ready-made packs
           </Button>

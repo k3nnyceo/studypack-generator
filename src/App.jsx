@@ -75,6 +75,7 @@ const MindMap = lazy(() => import('./components/MindMap.jsx'))
 // worker still caches them all in the background, so they open offline too.
 const Plans = lazy(() => import('./components/Plans.jsx'))
 const PackLibrary = lazy(() => import('./components/PackLibrary.jsx'))
+const ExamPrep = lazy(() => import('./components/ExamPrep.jsx'))
 const ReferralStats = lazy(() => import('./components/ReferralStats.jsx'))
 // A pack's tabs: when one opens, the rest start loading (preloadPackViews).
 const packViews = {
@@ -120,7 +121,7 @@ const linkedClass = takeClassParam() ?? (linkedPack || linkedPaper || paymentRet
 // so the browser's Back and Forward buttons (and Android's back gesture) move
 // between screens. Study screens need a pack in memory, so after a reload
 // they fall back to the home page.
-const VIEWS = ['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve', 'class', 'notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress', 'map']
+const VIEWS = ['home', 'today', 'library', 'explore', 'exams', 'plans', 'stats', 'solve', 'class', 'notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress', 'map']
 const NEEDS_PACK = ['notes', 'guide', 'flashcards', 'quiz', 'theory', 'progress', 'map']
 const viewFromUrl = () => {
   const view = window.location.hash.replace(/^#\/?/, '')
@@ -1024,6 +1025,7 @@ export default function App() {
               onFile={handleFile}
               onTrySample={loadSample}
               onBrowseShared={() => navigate('explore')}
+              onExams={() => navigate('exams')}
               onSolve={AI_GENERATION_ENABLED ? () => navigate('solve') : undefined}
               onPaste={() => {
                 showScan(null)
@@ -1119,6 +1121,14 @@ export default function App() {
               <FeelSettings />
               <ReportProblem />
             </div>
+          )}
+
+          {view === 'exams' && (
+            <LoadBoundary onClose={() => navigate('home')}>
+              <Suspense fallback={<SkeletonPage label="Loading exam prep" />}>
+                <ExamPrep onStudied={streak.studied} inviteCode={inviteCode} />
+              </Suspense>
+            </LoadBoundary>
           )}
 
           {view === 'explore' && (

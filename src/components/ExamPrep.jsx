@@ -1,0 +1,239 @@
+import { Check, Clock, Target, Timer, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { buildMock, EXAMS, examPrepUrl, LENGTHS, markMock, mockMessage, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject } from '../lib/examPrep.js'
+import { doneBy, useNow } from '../lib/feel.js'
+import ConfirmSheet from './ConfirmSheet.jsx'
+import { ExamResults, ExamRunning } from './ExamMode.jsx'
+import ShareMenu from './ShareMenu.jsx'
+import { Button, Eyebrow } from './ui.jsx'
+
+// Exam prep: timed mocks for JAMB, WAEC and Post-UTME (src/lib/examPrep.js),
+// free and without signing in. A mock being sat is saved on the device as it
+// goes, so a reload or a phone that closes the tab doesn't lose it; the clock
+// keeps running, like the real thing.
+export default function ExamPrep({ onStudied, inviteCode }) {
+  const [saved] = useState(readPrep)
+  const [mock, setMock] = useState(saved.running)
+  const [last, setLast] = useState(saved.last)
+  const [quitting, setQuitting] = useState(false)
+  const submitted = Boolean(mock?.submittedAt)
+
+  useEffect(() => {
+    savePrep({ running: submitted ? null : mock })
+  }, [mock, submitted])
+
+  // Opening a mock or its results starts at the top of it.
+  const stage = !mock ? 'setup' : submitted ? 'results' : 'running'
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [stage])
+
+  const result = useMemo(() => (submitted ? markMock(mock) : null), [submitted, mock])
+
+  if (stage === 'running') {
+    return (
+      <div className="space-y-4">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+          <h1 className="text-lg font-bold tracking-tight text-stone-900">{EXAMS[mock.exam].name} practice mock</h1>
+          <Button variant="ghost" size="sm" icon={X} onClick={() => setQuitting(true)}>
+            Quit
+          </Button>
+        </div>
+        <ExamRunning exam={mock} setExam={setMock} tabs />
+        {quitting && (
+          <ConfirmSheet
+            title="Quit this mock?"
+            body="Your answers so far will be lost. To see a score instead, tap Submit."
+            confirmLabel="Quit"
+            cancelLabel="Keep going"
+            onConfirm={() => {
+              setQuitting(false)
+              setMock(null)
+            }}
+            onClose={() => setQuitting(false)}
+          />
+        )}
+      </div>
+    )
+  }
+
+  if (stage === 'results') {
+    return (
+      <ExamResults
+        exam={mock}
+        modules={mock.subjects.map((s) => SUBJECTS[s])}
+        onRestart={() => setMock(null)}
+        onExit={null}
+        onShown={onStudied}
+        onResults={() => {
+          const next = [{ exam: mock.exam, headline: result.headline, at: mock.submittedAt }, ...last].slice(0, 10)
+          setLast(next)
+          savePrep({ last: next })
+        }}
+        headline={result.headline}
+        restartLabel="New mock"
+        note="A practice score on StudyPack’s own questions. It shows you what to work on; it doesn’t predict your real result."
+      >
+        {result.weak.length > 0 && (
+          <div className="mx-auto mt-6 max-w-md rounded-2xl bg-brand-50 p-4 text-left ring-1 ring-brand-100">
+            <p className="flex items-center gap-2 text-sm font-semibold text-brand-900">
+              <Target className="size-4" aria-hidden /> Work on these next
+            </p>
+            <ul className="mt-2 space-y-1.5 text-sm">
+              {result.weak.slice(0, 5).map((w) => (
+                <li key={`${w.subject} ${w.topic}`} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 text-stone-800">
+                    {w.topic} <span className="text-stone-500">· {w.subject}</span>
+                  </span>
+                  <span className="shrink-0 font-medium text-stone-600">{w.missed} missed</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <ShareMenu className="mt-6 justify-center" text={mockMessage({ exam: mock.exam, ...result })} url={examPrepUrl({ ref: inviteCode ?? 'share-mock' })} />
+      </ExamResults>
+    )
+  }
+
+  return <Setup last={last} onStart={setMock} />
+}
+
+function Setup({ last, onStart }) {
+  const [saved] = useState(readPrep) // read again each time, for the latest picks
+  const [exam, setExam] = useState(saved.exam)
+  const [picked, setPicked] = useState(() => startSubjects(saved.exam, saved.picks))
+  const [perSubject, setPerSubject] = useState(LENGTHS[0])
+  const now = useNow()
+  const { about, fixed, min, max, pace } = EXAMS[exam]
+
+  const count = picked.length * perSubject
+  const seconds = count * pace
+  const short = min - picked.length
+  const full = max > 1 && picked.length >= max
+
+  function choose(next) {
+    setExam(next)
+    setPicked((p) => startSubjects(next, p))
+  }
+
+  function start() {
+    savePrep({ exam, picks: picked })
+    onStart(buildMock({ exam, subjects: picked, perSubject }))
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div>
+        <Eyebrow>Exam prep</Eyebrow>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-stone-900">Practise for JAMB, WAEC and Post-UTME</h1>
+        <p className="mt-2 text-stone-600">Sit a timed mock, see your score, then learn from every answer. Free, no sign-up.</p>
+      </div>
+
+      <section className="card space-y-6 p-5 sm:p-8">
+        <div>
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1" role="group" aria-label="Exam">
+            {Object.entries(EXAMS).map(([id, e]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={exam === id}
+                onClick={() => choose(id)}
+                className={`h-11 rounded-lg px-1 text-sm font-semibold whitespace-nowrap transition ${exam === id ? 'bg-brand-600 text-white shadow-card' : 'text-stone-600 hover:text-stone-900'}`}
+              >
+                {e.name}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-stone-600">{about}</p>
+        </div>
+
+        <div>
+          <p className="mb-2 text-sm font-semibold text-stone-800">
+            {max === 1 ? 'Pick a subject' : fixed.length ? `Pick ${max - fixed.length} more subjects` : `Pick up to ${max} subjects`}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {Object.entries(SUBJECTS).map(([id, name]) => {
+              const on = picked.includes(id)
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={fixed.includes(id) || (full && !on)}
+                  onClick={() => setPicked((p) => toggleSubject(exam, p, id))}
+                  className={`flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium ring-1 transition ${
+                    on ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-stone-700 ring-stone-200 hover:bg-stone-50 disabled:opacity-40'
+                  }`}
+                >
+                  {name}
+                  {on && <Check className="size-4 shrink-0 text-brand-600" strokeWidth={2.5} aria-hidden />}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div>
+          <p className="mb-2 text-sm font-semibold text-stone-800">{max === 1 ? 'Questions' : 'Questions per subject'}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {LENGTHS.map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={perSubject === n}
+                onClick={() => setPerSubject(n)}
+                className={`h-11 rounded-xl text-sm font-medium ring-1 transition ${perSubject === n ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-stone-700 ring-stone-200 hover:bg-stone-50'}`}
+              >
+                {n} questions
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-4 border-t border-stone-100 pt-5">
+          <p className="flex items-start gap-2 text-stone-700" role="status">
+            <Clock className="mt-1 size-4 shrink-0 text-brand-600" aria-hidden />
+            {short > 0 ? (
+              <span>
+                Pick {short} more subject{short === 1 ? '' : 's'} to start.
+              </span>
+            ) : (
+              <span>
+                <span className="font-semibold">{count} questions</span> in <span className="font-semibold">{minutes(seconds)}</span>
+                <span className="block text-sm text-stone-500">Start now and you’re done by {doneBy(seconds * 1000, now)}</span>
+              </span>
+            )}
+          </p>
+          <Button variant="primary" size="lg" icon={Timer} onClick={start} disabled={short > 0} className="w-full">
+            Start mock
+          </Button>
+        </div>
+      </section>
+
+      {last.length > 0 && (
+        <section className="card p-5" aria-labelledby="last-mocks">
+          <h2 id="last-mocks" className="text-sm font-semibold text-stone-800">
+            Your last mocks
+          </h2>
+          <ul className="mt-2 divide-y divide-stone-100 text-sm">
+            {last.slice(0, 5).map((l) => (
+              <li key={l.at} className="flex items-center justify-between gap-3 py-2">
+                <span className="text-stone-600">
+                  {EXAMS[l.exam].name} · {new Date(l.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })}
+                </span>
+                <span className="font-semibold text-stone-900 tabular-nums">{l.headline}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <p className="text-sm text-stone-500">
+        StudyPack wrote these questions on common syllabus topics. They aren’t real past questions, and StudyPack isn’t connected to JAMB, WAEC or any university.
+      </p>
+    </div>
+  )
+}
+
+const minutes = (seconds) => (seconds % 60 ? `${Math.floor(seconds / 60)} min ${seconds % 60} sec` : `${seconds / 60} min`)

@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { buildMock, examPrepUrl, LENGTHS, markMock, mockMessage, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, waecGrade } from './examPrep.js'
+import { EXAM_QUESTIONS } from './examQuestions.js'
+
+const memory = () => {
+  const data = new Map()
+  return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) }
+}
+
+test('every subject has enough well-formed questions, with no repeats', () => {
+  assert.deepEqual(Object.keys(EXAM_QUESTIONS).sort(), Object.keys(SUBJECTS).sort())
+  const seen = new Set()
+  for (const [subject, rows] of Object.entries(EXAM_QUESTIONS)) {
+    assert.ok(rows.length >= Math.max(...LENGTHS), `${subject} has ${rows.length}`)
+    for (const [topic, question, options, why, ...rest] of rows) {
+      const at = `${subject}: ${question}`
+      assert.equal(rest.length, 0, at)
+      assert.ok(topic && question && why, at)
+      assert.equal(options.length, 4, at)
+      assert.equal(new Set(options.map((o) => o.toLowerCase())).size, 4, `${at} repeats an option`)
+      assert.ok(!seen.has(question), `${at} is repeated`)
+      seen.add(question)
+    }
+  }
+})
+
+test('a JAMB mock has English first, four subjects and 40 seconds a question', () => {
+  const mock = buildMock({ exam: 'jamb', subjects: ['physics', 'english', 'biology', 'chemistry'], perSubject: 10, now: 1000 })
+  assert.deepEqual(mock.subjects, ['english', 'physics', 'chemistry', 'biology'])
+  assert.equal(mock.deck.length, 40)
+  assert.equal(mock.endsAt - mock.startedAt, 40 * 40 * 1000)
+  for (const q of mock.deck) {
+    const [subject, i] = q.id.split('-')
+    assert.equal(q.options[q.correctIndex], EXAM_QUESTIONS[subject][i][2][0], 'the right answer survives the shuffle')
+  }
+})
+
+test('marking: JAMB out of 400, WAEC by grade, Post-UTME by percentage, weak topics', () => {
+  const sit = (exam, subjects, rightUntil) => {
+    const mock = buildMock({ exam, subjects, perSubject: 10 })
+    mock.deck.forEach((q, i) => i < rightUntil && mock.answers.set(q.id, q.options[q.correctIndex]))
+    return markMock(mock)
+  }
+  const jamb = sit('jamb', ['english', 'mathematics', 'physics', 'chemistry'], 25)
+  assert.equal(jamb.headline, '250/400')
+  assert.deepEqual(
+    jamb.bySubject.map((s) => s.score),
+    [100, 100, 50, 0],
+  )
+  assert.equal(
+    jamb.weak.reduce((n, w) => n + w.missed, 0),
+    15,
+    'unanswered questions count as missed',
+  )
+  assert.ok(jamb.weak.every((w, i, all) => i === 0 || all[i - 1].missed >= w.missed))
+  assert.equal(sit('waec', ['biology'], 7).headline, 'B2')
+  assert.equal(sit('putme', ['english', 'biology'], 13).headline, '65%')
+  assert.deepEqual(sit('waec', ['biology'], 10).weak, [])
+})
+
+test('WAEC grade boundaries', () => {
+  assert.deepEqual([100, 75, 74, 70, 65, 60, 55, 50, 49, 45, 40, 39, 0].map(waecGrade), ['A1', 'A1', 'B2', 'B2', 'B3', 'C4', 'C5', 'C6', 'D7', 'D7', 'E8', 'F9', 'F9'])
+})
+
+test('picking subjects keeps to each exam’s rules', () => {
+  assert.deepEqual(toggleSubject('jamb', ['english'], 'english'), ['english'], 'English can’t be dropped from JAMB')
+  assert.deepEqual(toggleSubject('jamb', ['english', 'physics'], 'physics'), ['english'])
+  const full = ['english', 'physics', 'chemistry', 'biology']
+  assert.deepEqual(toggleSubject('jamb', full, 'economics'), full)
+  assert.deepEqual(toggleSubject('waec', ['biology'], 'physics'), ['physics'], 'one subject: tapping another swaps')
+  assert.deepEqual(startSubjects('jamb', ['physics', 'nonsense']), ['english', 'physics'])
+  assert.deepEqual(startSubjects('waec', ['physics', 'biology']), ['physics'])
+})
+
+test('a mock survives a reload, and broken storage starts fresh', () => {
+  const s = memory()
+  const mock = buildMock({ exam: 'waec', subjects: ['physics'], perSubject: 10 })
+  mock.answers.set(mock.deck[0].id, 'x')
+  mock.flagged.add(mock.deck[1].id)
+  savePrep({ exam: 'waec', picks: ['physics'], running: mock }, s)
+  assert.deepEqual(readPrep(s).running, mock)
+  savePrep({ running: null, last: [{ exam: 'waec', headline: 'A1', at: 5 }] }, s)
+  assert.equal(readPrep(s).running, null)
+  assert.equal(readPrep(s).picks[0], 'physics')
+  s.setItem('studypack.examprep.v1', '{broken')
+  assert.equal(readPrep(s).exam, 'jamb')
+})
+
+test('shares show off a good score only, and link to Exam prep', () => {
+  assert.match(mockMessage({ exam: 'jamb', headline: '310/400', percent: 78 }), /310\/400/)
+  assert.doesNotMatch(mockMessage({ exam: 'jamb', headline: '120/400', percent: 30 }), /120/)
+  assert.equal(examPrepUrl({ origin: 'https://x.test', ref: 'i-1' }), 'https://x.test/?ref=i-1#/exams')
+})

@@ -126,13 +126,15 @@ function Choice({ label, children }) {
   )
 }
 
-function ExamRunning({ exam, setExam }) {
+// `tabs` shows one subject's questions at a time, with a tab for each (Exam prep).
+export function ExamRunning({ exam, setExam, tabs = false }) {
   const { deck, answers, flagged, index, endsAt } = exam
   const [now, setNow] = useState(() => Date.now())
   const [confirming, setConfirming] = useState(false)
   const left = Math.max(0, endsAt - now)
   const question = deck[index]
   const unanswered = deck.filter((q) => !answers.has(q.id)).length
+  const subjects = tabs ? [...new Set(deck.map((q) => q.moduleTitle))] : []
 
   const submit = () => setExam((e) => (e.submittedAt ? e : { ...e, submittedAt: Math.min(Date.now(), e.endsAt) }))
 
@@ -163,9 +165,10 @@ function ExamRunning({ exam, setExam }) {
 
   const urgent = left < 60_000
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-20">
-      {/* Fixed to the bottom of the screen, so the clock is always in view. */}
-      <div className="fixed inset-x-4 bottom-4 z-20 mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-elevated ring-1 ring-stone-200 backdrop-blur">
+    <div className="mx-auto max-w-3xl space-y-5">
+      {/* Stays just under the header, so the clock is always in view: the bottom
+          of a phone screen has the tab bar and Ask Neo. */}
+      <div className="sticky top-[calc(var(--header-h,4rem)+0.5rem)] z-20 flex items-center justify-between gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-elevated ring-1 ring-stone-200 backdrop-blur">
         <span className="text-sm font-medium text-stone-700">
           Question {index + 1} of {deck.length}
         </span>
@@ -179,8 +182,32 @@ function ExamRunning({ exam, setExam }) {
         </span>
       </div>
 
+      {subjects.length > 1 && (
+        <nav aria-label="Subjects" className="flex flex-wrap gap-2">
+          {subjects.map((title) => {
+            const items = deck.filter((q) => q.moduleTitle === title)
+            return (
+              <button
+                key={title}
+                type="button"
+                onClick={() => go(deck.indexOf(items[0]))}
+                aria-current={title === question.moduleTitle ? 'true' : undefined}
+                className={`h-10 rounded-xl px-3 text-sm font-semibold ring-1 transition ${
+                  title === question.moduleTitle ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-stone-600 ring-stone-200 hover:bg-stone-50'
+                }`}
+              >
+                {title}{' '}
+                <span className="font-medium tabular-nums opacity-80">
+                  {items.filter((q) => answers.has(q.id)).length}/{items.length}
+                </span>
+              </button>
+            )
+          })}
+        </nav>
+      )}
+
       <nav aria-label="Questions" className="flex flex-wrap gap-1.5">
-        {deck.map((q, i) => (
+        {deck.map((q, i) => (subjects.length > 1 && q.moduleTitle !== question.moduleTitle ? null : (
           <button
             key={q.id}
             type="button"
@@ -198,7 +225,7 @@ function ExamRunning({ exam, setExam }) {
             {i + 1}
             {flagged.has(q.id) && <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-amber-500 ring-2 ring-white" />}
           </button>
-        ))}
+        )))}
       </nav>
 
       <section className="card p-6 sm:p-8" aria-live="polite">
@@ -267,7 +294,9 @@ function ExamRunning({ exam, setExam }) {
   )
 }
 
-function ExamResults({ exam, modules, onRestart, onExit, onShown, onResults }) {
+// Exam prep gives its own `headline` (245/400, B2) instead of a percentage and
+// university grade, a `note` under it, and `children` after the subjects.
+export function ExamResults({ exam, modules, onRestart, onExit, onShown, onResults, headline, note, restartLabel = 'New exam', children }) {
   const { deck, answers, startedAt, submittedAt, timedOut } = exam
   // Finishing an exam counts toward the daily streak.
   useEffect(() => {
@@ -302,11 +331,16 @@ function ExamResults({ exam, modules, onRestart, onExit, onShown, onResults }) {
       <section className="card p-6 text-center sm:p-8">
         <Eyebrow>{timedOut ? 'Time’s up' : 'Exam submitted'}</Eyebrow>
         <p className="mt-3 text-5xl font-extrabold tracking-tight text-stone-900 tabular-nums">
-          {percent}%<span className="ml-3 text-3xl text-brand-600">{grade}</span>
+          {headline ?? (
+            <>
+              {percent}%<span className="ml-3 text-3xl text-brand-600">{grade}</span>
+            </>
+          )}
         </p>
         <p className="mt-2 text-stone-600">
           {score} of {deck.length} correct · {formatDuration(Math.round((submittedAt - startedAt) / 1000))} used
         </p>
+        {note && <p className="mx-auto mt-2 max-w-md text-sm text-stone-500">{note}</p>}
         {byModule.length > 1 && (
           <ul className="mx-auto mt-6 max-w-md space-y-2 text-left text-sm">
             {byModule.map((m) => (
@@ -319,11 +353,12 @@ function ExamResults({ exam, modules, onRestart, onExit, onShown, onResults }) {
             ))}
           </ul>
         )}
+        {children}
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Button variant="primary" icon={RotateCcw} onClick={onRestart}>
-            New exam
+            {restartLabel}
           </Button>
-          <Button onClick={onExit}>Back to practice</Button>
+          {onExit && <Button onClick={onExit}>Back to practice</Button>}
         </div>
       </section>
 

@@ -8,6 +8,12 @@
 // CONTACT_EMAIL from src/config.js.
 export const announcements = (discordUrl, contactEmail) => [
   {
+    id: '2026-12-exam-prep',
+    title: 'Practise for JAMB, WAEC and Post-UTME',
+    body: 'Know someone writing JAMB? Pick the subjects, sit a timed mock and get a score, with every answer explained and the topics to work on. Free, and no sign-up needed.',
+    cta: { label: 'Try a mock', view: 'exams' },
+  },
+  {
     id: '2026-12-report-problem',
     title: 'Something wrong? Tell us',
     body: 'Spotted a mistake or got stuck? On the Me screen, tap Email us. Your phone’s email app opens with a short note to fill in, and it goes straight to the person who builds StudyPack.',

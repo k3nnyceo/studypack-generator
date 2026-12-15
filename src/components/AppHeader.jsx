@@ -23,8 +23,8 @@ export default function AppHeader({
   focusTimer,
 }) {
   // The New button shows on these; on phones the logo drops its name to make room.
-  const showNew = !['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve'].includes(view)
-  const showTabs = !['home', 'today', 'library', 'explore', 'plans', 'stats', 'solve', 'class'].includes(view) && (hasNotes || guide)
+  const showNew = !['home', 'today', 'library', 'explore', 'exams', 'plans', 'stats', 'solve'].includes(view)
+  const showTabs = !['home', 'today', 'library', 'explore', 'exams', 'plans', 'stats', 'solve', 'class'].includes(view) && (hasNotes || guide)
 
   const tabs = [
     hasNotes && { id: 'notes', label: 'Notes', short: 'Notes', icon: FileText },
@@ -62,7 +62,8 @@ export default function AppHeader({
             aria-label="StudyPack home"
             className="-m-1 rounded-xl p-1 transition hover:opacity-85"
           >
-            <Logo compact={showNew} />
+            {/* Signed out, the Sign in button needs the room, or the bar wraps onto two lines. */}
+            <Logo compact={showNew || (showSignIn && !user && (view === 'home' ? 'narrow' : true))} />
           </button>
         </div>
 
