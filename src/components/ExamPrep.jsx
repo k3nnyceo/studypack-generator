@@ -1,6 +1,6 @@
 import { Check, Clock, Target, Timer, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { buildMock, EXAMS, examPrepUrl, LENGTHS, markMock, mockMessage, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject } from '../lib/examPrep.js'
+import { buildDrill, buildMock, DRILL_TOPICS, EXAMS, examPrepUrl, LENGTHS, markMock, markSeen, mockMessage, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject } from '../lib/examPrep.js'
 import { doneBy, useNow } from '../lib/feel.js'
 import ConfirmSheet from './ConfirmSheet.jsx'
 import { ExamResults, ExamRunning } from './ExamMode.jsx'
@@ -22,6 +22,12 @@ export default function ExamPrep({ onStudied, inviteCode }) {
     savePrep({ running: submitted ? null : mock })
   }, [mock, submitted])
 
+  // Starts a mock or a drill, noting its questions so the next one brings new ones.
+  function begin(next) {
+    savePrep({ seen: markSeen(readPrep().seen, next.deck) })
+    setMock(next)
+  }
+
   // Opening a mock or its results starts at the top of it.
   const stage = !mock ? 'setup' : submitted ? 'results' : 'running'
   useEffect(() => {
@@ -34,7 +40,7 @@ export default function ExamPrep({ onStudied, inviteCode }) {
     return (
       <div className="space-y-4">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-          <h1 className="text-lg font-bold tracking-tight text-stone-900">{EXAMS[mock.exam].name} practice mock</h1>
+          <h1 className="text-lg font-bold tracking-tight text-stone-900">{mock.drill ? 'Your weak topics' : `${EXAMS[mock.exam].name} practice mock`}</h1>
           <Button variant="ghost" size="sm" icon={X} onClick={() => setQuitting(true)}>
             Quit
           </Button>
@@ -42,7 +48,7 @@ export default function ExamPrep({ onStudied, inviteCode }) {
         <ExamRunning exam={mock} setExam={setMock} tabs />
         {quitting && (
           <ConfirmSheet
-            title="Quit this mock?"
+            title={mock.drill ? 'Quit this practice?' : 'Quit this mock?'}
             body="Your answers so far will be lost. To see a score instead, tap Submit."
             confirmLabel="Quit"
             cancelLabel="Keep going"
@@ -66,13 +72,14 @@ export default function ExamPrep({ onStudied, inviteCode }) {
         onExit={null}
         onShown={onStudied}
         onResults={() => {
+          if (mock.drill) return // practice, not a score to keep
           const next = [{ exam: mock.exam, headline: result.headline, at: mock.submittedAt }, ...last].slice(0, 10)
           setLast(next)
           savePrep({ last: next })
         }}
         headline={result.headline}
         restartLabel="New mock"
-        note="A practice score on StudyPack’s own questions. It shows you what to work on; it doesn’t predict your real result."
+        note={mock.drill ? 'Practice on the topics you missed.' : 'A practice score on StudyPack’s own questions. It shows you what to work on; it doesn’t predict your real result.'}
       >
         {result.weak.length > 0 && (
           <div className="mx-auto mt-6 max-w-md rounded-2xl bg-brand-50 p-4 text-left ring-1 ring-brand-100">
@@ -80,7 +87,7 @@ export default function ExamPrep({ onStudied, inviteCode }) {
               <Target className="size-4" aria-hidden /> Work on these next
             </p>
             <ul className="mt-2 space-y-1.5 text-sm">
-              {result.weak.slice(0, 5).map((w) => (
+              {result.weak.slice(0, DRILL_TOPICS).map((w) => (
                 <li key={`${w.subject} ${w.topic}`} className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 text-stone-800">
                     {w.topic} <span className="text-stone-500">· {w.subject}</span>
@@ -89,14 +96,17 @@ export default function ExamPrep({ onStudied, inviteCode }) {
                 </li>
               ))}
             </ul>
+            <Button variant="primary" icon={Target} onClick={() => begin(buildDrill({ exam: mock.exam, weak: result.weak, seen: readPrep().seen }))} className="mt-4 w-full">
+              Practise these topics
+            </Button>
           </div>
         )}
-        <ShareMenu className="mt-6 justify-center" text={mockMessage({ exam: mock.exam, ...result })} url={examPrepUrl({ ref: inviteCode ?? 'share-mock' })} />
+        {!mock.drill && <ShareMenu className="mt-6 justify-center" text={mockMessage({ exam: mock.exam, ...result })} url={examPrepUrl({ ref: inviteCode ?? 'share-mock' })} />}
       </ExamResults>
     )
   }
 
-  return <Setup last={last} onStart={setMock} />
+  return <Setup last={last} onStart={begin} />
 }
 
 function Setup({ last, onStart }) {
@@ -119,7 +129,7 @@ function Setup({ last, onStart }) {
 
   function start() {
     savePrep({ exam, picks: picked })
-    onStart(buildMock({ exam, subjects: picked, perSubject }))
+    onStart(buildMock({ exam, subjects: picked, perSubject, seen: saved.seen }))
   }
 
   return (

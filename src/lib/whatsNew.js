@@ -8,6 +8,12 @@
 // CONTACT_EMAIL from src/config.js.
 export const announcements = (discordUrl, contactEmail) => [
   {
+    id: '2026-12-exam-prep-weak',
+    title: 'Missed it in the mock? Practise it',
+    body: 'After a JAMB, WAEC or Post-UTME mock, tap "Practise these topics" for questions on just what you missed. There are 160 new questions in English, Maths, Physics and Chemistry, and each mock gives you ones you haven’t seen first.',
+    cta: { label: 'Try a mock', view: 'exams' },
+  },
+  {
     id: '2026-12-exam-prep',
     title: 'Practise for JAMB, WAEC and Post-UTME',
     body: 'Know someone writing JAMB? Pick the subjects, sit a timed mock and get a score, with every answer explained and the topics to work on. Free, and no sign-up needed.',

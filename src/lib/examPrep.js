@@ -42,19 +42,51 @@ export function startSubjects(exam, earlier = []) {
   return [...new Set([...fixed, ...earlier.filter((s) => s in SUBJECTS)])].slice(0, max)
 }
 
-// A mock to sit, in the shape ExamRunning (ExamMode.jsx) takes. Subjects keep
-// the order they're listed in; questions and options are shuffled.
-export function buildMock({ exam, subjects, perSubject, now = Date.now() }) {
-  const order = Object.keys(SUBJECTS).filter((s) => subjects.includes(s))
-  const deck = order.flatMap((subject, moduleIndex) =>
-    shuffled(EXAM_QUESTIONS[subject].map((row, i) => ({ row, i })))
-      .slice(0, perSubject)
-      .map(({ row: [topic, question, options, explanation], i }) => {
-        const mixed = shuffled(options)
-        return { id: `${subject}-${i}`, moduleIndex, moduleTitle: SUBJECTS[subject], topic, question, options: mixed, correctIndex: mixed.indexOf(options[0]), explanation }
-      }),
+// A subject's questions in random order, with the ones this student hasn't seen
+// first, then the ones seen longest ago (`seen`: ids, latest last).
+function fresh(subject, seen) {
+  const rank = new Map(seen.map((id, i) => [id, i]))
+  const all = EXAM_QUESTIONS[subject].map((row, i) => ({ subject, row, id: `${subject}-${i}` }))
+  return shuffled(all).sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1))
+}
+
+// The questions picked, in the shape ExamRunning (ExamMode.jsx) takes. Subjects
+// keep the order they're listed in; questions and options are shuffled.
+function sitting(exam, picked, now) {
+  const subjects = Object.keys(SUBJECTS).filter((s) => picked.some((p) => p.subject === s))
+  const deck = subjects.flatMap((subject, moduleIndex) =>
+    shuffled(picked.filter((p) => p.subject === subject)).map(({ row: [topic, question, options, explanation], id }) => {
+      const mixed = shuffled(options)
+      return { id, moduleIndex, moduleTitle: SUBJECTS[subject], topic, question, options: mixed, correctIndex: mixed.indexOf(options[0]), explanation }
+    }),
   )
-  return { exam, subjects: order, deck, startedAt: now, endsAt: now + deck.length * EXAMS[exam].pace * 1000, answers: new Map(), flagged: new Set(), index: 0 }
+  return { exam, subjects, deck, startedAt: now, endsAt: now + deck.length * EXAMS[exam].pace * 1000, answers: new Map(), flagged: new Set(), index: 0 }
+}
+
+export function buildMock({ exam, subjects, perSubject, seen = [], now = Date.now() }) {
+  return sitting(
+    exam,
+    subjects.flatMap((s) => fresh(s, seen).slice(0, perSubject)),
+    now,
+  )
+}
+
+// Practice on the topics a mock went wrong on (`weak`, from markMock): up to
+// DRILL_LENGTH questions, taken from each topic in turn.
+export const DRILL_TOPICS = 5
+const DRILL_LENGTH = 10
+export function buildDrill({ exam, weak, seen = [], now = Date.now() }) {
+  const idOf = (name) => Object.keys(SUBJECTS).find((s) => SUBJECTS[s] === name)
+  const piles = weak.slice(0, DRILL_TOPICS).map((w) => fresh(idOf(w.subject), seen).filter((q) => q.row[0] === w.topic))
+  const picked = []
+  for (let i = 0; picked.length < DRILL_LENGTH && piles.some((p) => p[i]); i++) picked.push(...piles.flatMap((p) => p[i] ?? []))
+  return { ...sitting(exam, picked.slice(0, DRILL_LENGTH), now), drill: true }
+}
+
+// The seen list once a mock has been started.
+export const markSeen = (seen, deck) => {
+  const ids = new Set(deck.map((q) => q.id))
+  return [...seen.filter((id) => !ids.has(id)), ...ids]
 }
 
 // WASSCE grades by percentage.
@@ -73,7 +105,7 @@ export const waecGrade = (percent) => WAEC_GRADES.find(([min]) => percent >= min
 
 // A finished mock, marked: the headline score, each subject, and the topics
 // with mistakes (most missed first).
-export function markMock({ exam, subjects, deck, answers }) {
+export function markMock({ exam, subjects, deck, answers, drill }) {
   const right = (q) => answers.get(q.id) === q.options[q.correctIndex]
   const correct = deck.filter(right).length
   const percent = deck.length ? Math.round((correct / deck.length) * 100) : 0
@@ -89,7 +121,7 @@ export function markMock({ exam, subjects, deck, answers }) {
     missed.set(key, { subject: q.moduleTitle, topic: q.topic, missed: (missed.get(key)?.missed ?? 0) + 1 })
   }
   const total = bySubject.reduce((sum, s) => sum + s.score, 0)
-  const headline = exam === 'jamb' ? `${total}/400` : exam === 'waec' ? waecGrade(percent) : `${percent}%`
+  const headline = drill ? `${percent}%` : exam === 'jamb' ? `${total}/400` : exam === 'waec' ? waecGrade(percent) : `${percent}%`
   return { headline, correct, total: deck.length, percent, bySubject, weak: [...missed.values()].sort((a, b) => b.missed - a.missed) }
 }
 
@@ -103,7 +135,7 @@ export function mockMessage({ exam, headline, percent }) {
 // The Exam prep screen's own address, for shares.
 export const examPrepUrl = ({ origin = window.location.origin, ref = 'share-mock' } = {}) => `${origin}/?ref=${encodeURIComponent(ref)}#/exams`
 
-// On this device: { exam, picks, running, last: [{ exam, headline, at }] }.
+// On this device: { exam, picks, running, last: [{ exam, headline, at }], seen: [question ids] }.
 const KEY = 'studypack.examprep.v1'
 const LAST_KEPT = 10
 
@@ -117,9 +149,10 @@ export function readPrep(storage = globalThis.localStorage) {
       picks: Array.isArray(saved?.picks) ? saved.picks.filter((s) => s in SUBJECTS) : [],
       running: whole ? { ...r, answers: new Map(r.answers), flagged: new Set(r.flagged) } : null,
       last: Array.isArray(saved?.last) ? saved.last.filter((l) => EXAMS[l?.exam]).slice(0, LAST_KEPT) : [],
+      seen: Array.isArray(saved?.seen) ? saved.seen.filter((id) => typeof id === 'string') : [],
     }
   } catch {
-    return { exam: 'jamb', picks: [], running: null, last: [] }
+    return { exam: 'jamb', picks: [], running: null, last: [], seen: [] }
   }
 }
 

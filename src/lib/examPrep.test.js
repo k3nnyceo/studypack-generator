@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildMock, examPrepUrl, LENGTHS, markMock, mockMessage, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, waecGrade } from './examPrep.js'
+import { buildDrill, buildMock, examPrepUrl, LENGTHS, markMock, markSeen, mockMessage, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, waecGrade } from './examPrep.js'
 import { EXAM_QUESTIONS } from './examQuestions.js'
 
 const memory = () => {
@@ -57,6 +57,34 @@ test('marking: JAMB out of 400, WAEC by grade, Post-UTME by percentage, weak top
   assert.equal(sit('waec', ['biology'], 7).headline, 'B2')
   assert.equal(sit('putme', ['english', 'biology'], 13).headline, '65%')
   assert.deepEqual(sit('waec', ['biology'], 10).weak, [])
+})
+
+test('mocks use unseen questions first, then the ones seen longest ago', () => {
+  const total = EXAM_QUESTIONS.physics.length
+  let seen = []
+  for (let i = 0; i < total / 20; i++) {
+    const { deck } = buildMock({ exam: 'waec', subjects: ['physics'], perSubject: 20, seen })
+    assert.ok(deck.every((q) => !seen.includes(q.id)), `mock ${i + 1} repeats a question`)
+    seen = markSeen(seen, deck)
+  }
+  assert.equal(new Set(seen).size, total)
+  const again = buildMock({ exam: 'waec', subjects: ['physics'], perSubject: 20, seen }).deck.map((q) => q.id)
+  assert.deepEqual(again.sort(), seen.slice(0, 20).sort())
+  assert.equal(markSeen(seen, [{ id: seen[0] }]).length, total, 'seen again moves to the end, not twice')
+})
+
+test('a drill covers the missed topics, new questions first', () => {
+  const weak = [
+    { subject: 'Physics', topic: 'Motion', missed: 2 },
+    { subject: 'Use of English', topic: 'Concord', missed: 1 },
+  ]
+  const drill = buildDrill({ exam: 'jamb', weak, seen: ['physics-2', 'physics-3'] })
+  assert.deepEqual(drill.subjects, ['english', 'physics'])
+  assert.equal(drill.deck.length, 10)
+  assert.ok(drill.deck.every((q) => ['Motion', 'Concord'].includes(q.topic)))
+  assert.equal(drill.deck.filter((q) => q.topic === 'Motion' && !['physics-2', 'physics-3'].includes(q.id)).length, 4, 'all the unseen Motion questions')
+  assert.match(markMock(drill).headline, /^0%$/, 'a drill is never scored out of 400')
+  assert.ok(buildDrill({ exam: 'waec', weak: [{ subject: 'Biology', topic: 'Respiration', missed: 1 }] }).deck.length >= 1)
 })
 
 test('WAEC grade boundaries', () => {
