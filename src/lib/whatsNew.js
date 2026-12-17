@@ -8,6 +8,12 @@
 // CONTACT_EMAIL from src/config.js.
 export const announcements = (discordUrl, contactEmail) => [
   {
+    id: '2026-12-exam-prep-arts',
+    title: 'Exam prep: 500 questions, pick any topic',
+    body: 'Literature and CRS are in, with more Biology, Economics and Government. The new question bank lets you choose a subject and practise one topic at a time, with every answer explained.',
+    cta: { label: 'Try a mock', view: 'exams' },
+  },
+  {
     id: '2026-12-parent-result',
     title: 'Show your mock result at home',
     body: 'Finished a JAMB, WAEC or Post-UTME mock? Tap "Send result to a parent" to WhatsApp your score, each subject and what you’re working on. You choose who gets it.',

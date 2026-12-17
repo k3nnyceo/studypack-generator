@@ -1,6 +1,6 @@
 import { Check, Clock, MessageCircle, Target, Timer, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { buildDrill, buildMock, DRILL_TOPICS, EXAMS, LENGTHS, markMock, markSeen, mockMessage, parentReport, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject } from '../lib/examPrep.js'
+import { BANK_SIZE, buildDrill, buildMock, DRILL_TOPICS, EXAMS, LENGTHS, markMock, markSeen, mockMessage, parentReport, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, topicsOf } from '../lib/examPrep.js'
 import { doneBy, useNow } from '../lib/feel.js'
 import { examPrepUrl } from '../lib/mockLinks.js'
 import { whatsappShareUrl } from '../lib/shareLinks.js'
@@ -49,7 +49,7 @@ export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
     return (
       <div className="space-y-4">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-          <h1 className="text-lg font-bold tracking-tight text-stone-900">{mock.drill ? 'Your weak topics' : `${EXAMS[mock.exam].name} practice mock`}</h1>
+          <h1 className="text-lg font-bold tracking-tight text-stone-900">{mock.drill ? 'Topic practice' : `${EXAMS[mock.exam].name} practice mock`}</h1>
           <Button variant="ghost" size="sm" icon={X} onClick={() => setQuitting(true)}>
             Quit
           </Button>
@@ -88,7 +88,7 @@ export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
         }}
         headline={result.headline}
         restartLabel="New mock"
-        note={mock.drill ? 'Practice on the topics you missed.' : 'A practice score on StudyPack’s own questions. It shows you what to work on; it doesn’t predict your real result.'}
+        note={mock.drill ? 'Topic practice. It isn’t added to your last mocks.' : 'A practice score on StudyPack’s own questions. It shows you what to work on; it doesn’t predict your real result.'}
       >
         {result.weak.length > 0 && (
           <div className="mx-auto mt-6 max-w-md rounded-2xl bg-brand-50 p-4 text-left ring-1 ring-brand-100">
@@ -129,6 +129,47 @@ export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
   }
 
   return <Setup last={last} onStart={begin} />
+}
+
+// Every question by subject and topic: tap a topic to practise up to ten.
+function QuestionBank({ exam, seen, onStart }) {
+  const [subject, setSubject] = useState('english')
+  return (
+    <section className="card p-5 sm:p-8" aria-labelledby="question-bank">
+      <h2 id="question-bank" className="text-lg font-bold text-stone-900">
+        Question bank
+      </h2>
+      <p className="mt-1 text-sm text-stone-600">{BANK_SIZE} questions with explained answers. Pick a subject, then tap a topic to practise up to 10.</p>
+      <label className="mt-4 block text-sm font-semibold text-stone-800">
+        Subject
+        <select
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+          className="mt-2 block h-11 w-full rounded-xl bg-white px-3 text-base font-medium text-stone-800 ring-1 ring-stone-200"
+        >
+          {Object.entries(SUBJECTS).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+        {topicsOf(subject).map(({ topic, count }) => (
+          <li key={topic}>
+            <button
+              type="button"
+              onClick={() => onStart(buildDrill({ exam, weak: [{ subject: SUBJECTS[subject], topic }], seen }))}
+              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 text-left text-sm font-medium text-stone-700 ring-1 ring-stone-200 transition hover:bg-stone-50"
+            >
+              {topic}
+              <span className="shrink-0 font-normal text-stone-500 tabular-nums">{count}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 function Setup({ last, onStart }) {
@@ -242,6 +283,8 @@ function Setup({ last, onStart }) {
           </Button>
         </div>
       </section>
+
+      <QuestionBank exam={exam} seen={saved.seen} onStart={onStart} />
 
       {last.length > 0 && (
         <section className="card p-5" aria-labelledby="last-mocks">

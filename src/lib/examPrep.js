@@ -12,6 +12,8 @@ export const SUBJECTS = {
   biology: 'Biology',
   economics: 'Economics',
   government: 'Government',
+  literature: 'Literature',
+  crs: 'CRS',
 }
 
 // JAMB: English and three others, 180 questions in 120 minutes, so 40 seconds
@@ -82,6 +84,15 @@ export function buildDrill({ exam, weak, seen = [], now = Date.now() }) {
   for (let i = 0; picked.length < DRILL_LENGTH && piles.some((p) => p[i]); i++) picked.push(...piles.flatMap((p) => p[i] ?? []))
   return { ...sitting(exam, picked.slice(0, DRILL_LENGTH), now), drill: true }
 }
+
+// The question bank, to choose from: a subject's topics and how many questions
+// each has, A to Z.
+export function topicsOf(subject) {
+  const counts = new Map()
+  for (const [topic] of EXAM_QUESTIONS[subject]) counts.set(topic, (counts.get(topic) ?? 0) + 1)
+  return [...counts].map(([topic, count]) => ({ topic, count })).sort((a, b) => a.topic.localeCompare(b.topic))
+}
+export const BANK_SIZE = Object.values(EXAM_QUESTIONS).reduce((n, rows) => n + rows.length, 0)
 
 // The seen list once a mock has been started.
 export const markSeen = (seen, deck) => {

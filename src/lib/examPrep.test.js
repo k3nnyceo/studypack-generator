@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { EXAMS, buildDrill, buildMock, LENGTHS, markMock, markSeen, mockMessage, parentReport, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, waecGrade } from './examPrep.js'
+import { BANK_SIZE, EXAMS, buildDrill, buildMock, LENGTHS, markMock, markSeen, mockMessage, parentReport, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, topicsOf, waecGrade } from './examPrep.js'
 import { EXAM_QUESTIONS } from './examQuestions.js'
 import { examPrepUrl, MOCKS, readMockParam } from './mockLinks.js'
 
@@ -86,6 +86,19 @@ test('a drill covers the missed topics, new questions first', () => {
   assert.equal(drill.deck.filter((q) => q.topic === 'Motion' && !['physics-2', 'physics-3'].includes(q.id)).length, 4, 'all the unseen Motion questions')
   assert.match(markMock(drill).headline, /^0%$/, 'a drill is never scored out of 400')
   assert.ok(buildDrill({ exam: 'waec', weak: [{ subject: 'Biology', topic: 'Respiration', missed: 1 }] }).deck.length >= 1)
+})
+
+test('the question bank lists every topic, and each can be practised alone', () => {
+  let total = 0
+  for (const subject of Object.keys(SUBJECTS)) {
+    for (const { topic, count } of topicsOf(subject)) {
+      total += count
+      const { deck } = buildDrill({ exam: 'jamb', weak: [{ subject: SUBJECTS[subject], topic }] })
+      assert.equal(deck.length, Math.min(count, 10), `${subject}: ${topic}`)
+      assert.ok(deck.every((q) => q.topic === topic && q.id.startsWith(`${subject}-`)))
+    }
+  }
+  assert.equal(total, BANK_SIZE)
 })
 
 test('WAEC grade boundaries', () => {
