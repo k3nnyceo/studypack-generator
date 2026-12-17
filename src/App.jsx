@@ -1306,7 +1306,24 @@ export default function App() {
                   reviewDue={reviewDue}
                 />
               )}
-              {view === 'theory' && <Theory items={theoryItems} modules={moduleTitles} onStudied={streak.studied} />}
+              {view === 'theory' && (
+                <Theory
+                  items={theoryItems}
+                  modules={moduleTitles}
+                  onStudied={streak.studied}
+                  neo={
+                    AI_GENERATION_ENABLED
+                      ? {
+                          signedIn: Boolean(auth.user),
+                          authReady: auth.ready,
+                          online,
+                          canUpgrade: Boolean(billing.billing?.paymentsEnabled) && billing.billing?.plan !== 'max',
+                          onOpenPlans: () => navigate('plans'),
+                        }
+                      : null
+                  }
+                />
+              )}
               {view === 'quiz' && (
                 <Quiz
                   questions={questions}

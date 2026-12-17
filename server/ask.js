@@ -11,6 +11,9 @@
 //        written, then { done: true }, or { error } if it fails partway.
 //     Refused before streaming with a JSON error (401, 400, 429 for a plan limit).
 //
+//   POST { kind: 'mark', ... }: marks a written answer to a theory question
+//     (server/marking.js) -> one JSON reply, not a stream.
+//
 // Each answer is charged to the same allowance as study packs: an estimate is
 // reserved first, then the real cost replaces it (nothing if it fails). Free
 // plans are answered by the fast model, like their packs.
@@ -20,6 +23,7 @@ import { sendJson } from './http.js'
 import { nairaPerUsd, plansFromEnv } from './plans.js'
 import { FAST_MODEL, getClient, MODEL, priceKey, PRICING, PROVIDER } from './studyGuide.js'
 import { activeSubscription, getSubscription } from './subscriptions.js'
+import { estimateMarkUsd, markAnswer, markChars, readMarkInput } from './marking.js'
 
 export const MAX_QUESTION_CHARS = 1000
 export const MAX_CONTEXT_CHARS = 60_000
@@ -45,25 +49,29 @@ const LIBRARY_SYSTEM = `${SYSTEM}
 This time the student is asking across their whole library: parts of several of their study packs come first, each pack starting with a marker such as [[Pack 2]] and its title. Cite the pack each point comes from with its marker exactly as it appears, e.g. [[Pack 2]], instead of page numbers; nothing else goes inside the brackets (name a module in plain words if it helps). When the question touches more than one pack, connect them. If none of the packs covers it, say so, and suggest making a pack for that topic.`
 
 export async function handleAskRequest(req, res, body, deps = {}) {
-  const { store = getDefaults().store, meter = getDefaults().meter, getUser = getSessionUser, env = process.env, answer = streamAnswer } = deps
+  const { store = getDefaults().store, meter = getDefaults().meter, getUser = getSessionUser, env = process.env, answer = streamAnswer, mark = markAnswer } = deps
   if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' })
+  const marking = body?.kind === 'mark'
   const user = await getUser(req)
-  if (!user) return sendJson(res, 401, { error: 'Sign in to ask questions about your pack.' })
-  if (!store || !meter) return sendJson(res, 503, { error: 'Asking questions isn’t available right now.' })
+  if (!user) return sendJson(res, 401, { error: marking ? 'Sign in to have your answer marked.' : 'Sign in to ask questions about your pack.' })
+  const unavailable = marking ? 'Marking isn’t available right now.' : 'Asking questions isn’t available right now.'
+  if (!store || !meter) return sendJson(res, 503, { error: unavailable })
 
-  const input = readInput(body)
+  const input = marking ? readMarkInput(body) : readInput(body)
   if (input.error) return sendJson(res, 400, { error: input.error })
 
   let slot, plan
   try {
     const subscription = activeSubscription(await getSubscription(store, user.id))
     plan = plansFromEnv(env)[subscription?.plan ?? 'free']
-    const chars = input.context.length + input.question.length + input.history.reduce((n, m) => n + m.text.length, 0)
-    const expected = Math.max(1, Math.ceil(estimateUsd(chars, plan.fastModel) * nairaPerUsd(env)))
+    const usd = marking
+      ? estimateMarkUsd(markChars(input), plan.fastModel)
+      : estimateUsd(input.context.length + input.question.length + input.history.reduce((n, m) => n + m.text.length, 0), plan.fastModel)
+    const expected = Math.max(1, Math.ceil(usd * nairaPerUsd(env)))
     slot = await meter.reserveCost(user.id, subscription, expected)
   } catch (err) {
     console.error('[ask] Usage store failed:', err.message)
-    return sendJson(res, 503, { error: 'Asking questions isn’t available right now.' })
+    return sendJson(res, 503, { error: unavailable })
   }
   if (!slot.ok) {
     const error =
@@ -71,8 +79,22 @@ export async function handleAskRequest(req, res, body, deps = {}) {
         ? `You’ve used this month’s ${plan.name} allowance.`
         : slot.reason === 'window'
           ? `You’ve used this session’s ${plan.name} allowance.`
-          : 'This question is more than your plan allows at once.'
+          : marking
+            ? 'This answer is more than your plan allows at once.'
+            : 'This question is more than your plan allows at once.'
     return sendJson(res, 429, { error, reason: slot.reason, resetsAt: slot.resetsAt ?? null, plan: plan.id })
+  }
+
+  if (marking) {
+    try {
+      const { result, costUsd } = await mark({ ...input, fast: plan.fastModel })
+      await slot.settle(costUsd).catch((e) => console.error('[mark] Could not record usage:', e.message))
+      return sendJson(res, 200, result)
+    } catch (err) {
+      await slot.release().catch(() => {})
+      console.error('[mark] Failed:', err.message)
+      return sendJson(res, 502, { error: 'Couldn’t mark that just now. Please try again.' })
+    }
   }
 
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' })

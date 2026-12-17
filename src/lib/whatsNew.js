@@ -8,6 +8,11 @@
 // CONTACT_EMAIL from src/config.js.
 export const announcements = (discordUrl, contactEmail) => [
   {
+    id: '2026-12-mark-theory',
+    title: 'Neo marks your written answers',
+    body: 'In a pack’s Theory tab, write your answer as you would in the exam and tap "Mark my answer". Neo gives you a score, says which points you got and missed, and what would earn more marks.',
+  },
+  {
     id: '2026-12-full-jamb',
     title: 'Sit a full JAMB practice mock',
     body: '180 questions in 2 hours, the same length as the real exam. Choose "Full exam" in Exam prep. Your answers are saved as you go, and it’s free.',
