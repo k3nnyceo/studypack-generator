@@ -8,6 +8,12 @@
 // CONTACT_EMAIL from src/config.js.
 export const announcements = (discordUrl, contactEmail) => [
   {
+    id: '2026-12-bank-900',
+    title: '900 exam questions: a second full JAMB mock is new',
+    body: 'Every subject now has 100 questions, with new topics such as sets, magnetism, evolution and local government. Sit another full mock and you’ll mostly see questions you haven’t met.',
+    cta: { label: 'Open Exam prep', view: 'exams' },
+  },
+  {
     id: '2026-12-waec-theory',
     title: 'WAEC theory practice, marked by Neo',
     body: '24 written questions for Paper 2 in Maths, Physics, Chemistry, Biology, Economics and Government. Write your answer and Neo marks it against what an examiner looks for. In Exam prep, choose WAEC.',

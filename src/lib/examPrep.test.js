@@ -14,6 +14,8 @@ test('every subject has enough well-formed questions, with no repeats', () => {
   const seen = new Set()
   for (const [subject, rows] of Object.entries(EXAM_QUESTIONS)) {
     assert.ok(rows.length >= Math.max(...LENGTHS), `${subject} has ${rows.length}`)
+    // Enough that a second full JAMB mock (60 English, 40 a subject) is mostly new.
+    assert.ok(rows.length >= 100, `${subject} has at least 100 questions`)
     for (const [topic, question, options, why, ...rest] of rows) {
       const at = `${subject}: ${question}`
       assert.equal(rest.length, 0, at)
