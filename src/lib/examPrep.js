@@ -102,7 +102,7 @@ export const markSeen = (seen, deck) => {
 }
 
 // WASSCE grades by percentage.
-const WAEC_GRADES = [
+export const WAEC_GRADES = [
   [75, 'A1'],
   [70, 'B2'],
   [65, 'B3'],

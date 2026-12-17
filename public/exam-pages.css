@@ -1,0 +1,56 @@
+/* Added to legal.css for the exam practice pages (src/lib/examPages.js). */
+.start {
+  display: inline-block;
+  margin: 8px 0;
+  padding: 13px 22px;
+  border-radius: 14px;
+  background: #7440df;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.start:hover {
+  background: #50299e;
+  color: #fff;
+}
+article {
+  margin: 12px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+article p {
+  margin: 0;
+}
+.topic {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.question {
+  margin-top: 4px;
+  font-weight: 600;
+}
+ol {
+  margin: 10px 0;
+  padding-left: 1.6rem;
+}
+summary {
+  padding: 10px 0;
+  color: var(--brand);
+  font-weight: 600;
+  cursor: pointer;
+}
+details p + p {
+  margin-top: 6px;
+}
+table {
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 8px 28px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}

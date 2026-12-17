@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, ClipboardType, FileQuestion, GraduationCap, LibraryBig, MonitorPlay, Layers, ListChecks, Loader2, Lock, Sparkles, TriangleAlert, Upload, X } from 'lucide-react'
+import { ArrowRight, BookOpen, ChevronDown, ClipboardType, FileQuestion, GraduationCap, LibraryBig, MonitorPlay, Layers, ListChecks, Loader2, Lock, Sparkles, TriangleAlert, Upload, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { PackCard } from './Library.jsx'
 import { InstallCard } from './InstallApp.jsx'
@@ -22,6 +22,42 @@ const STEPS = [
     icon: ListChecks,
     title: 'Study and self-test',
     body: 'Work through summaries, flip flashcards and take quizzes with instant feedback.',
+  },
+]
+
+// The plain exam pages search engines list (src/lib/examPages.js).
+const EXAM_LINKS = [
+  { href: '/jamb-practice.html', label: 'JAMB' },
+  { href: '/waec-practice.html', label: 'WAEC' },
+  { href: '/post-utme-practice.html', label: 'Post-UTME' },
+]
+
+const FAQ = [
+  {
+    q: 'Is StudyPack free?',
+    a: 'Yes. The free plan makes study packs from your notes every month, and JAMB, WAEC and Post-UTME mocks are free with no sign-up. Paid plans give you more each month.',
+  },
+  {
+    q: 'Are the JAMB and WAEC questions real past questions?',
+    a: 'No. StudyPack wrote them on common syllabus topics, and every answer is explained. StudyPack isn’t connected to JAMB, WAEC or any university.',
+    links: EXAM_LINKS,
+  },
+  {
+    q: 'How do I pay, and will it renew by itself?',
+    a: 'You pay in naira through Paystack, from the Plans page. A payment covers 30 days and only renews if you turn on auto-renew. The semester pass never renews by itself.',
+  },
+  {
+    q: 'Will it work on my phone?',
+    a: 'Yes. It runs in your phone’s browser, and you can add it to your home screen like an app.',
+  },
+  {
+    q: 'What happens to my notes?',
+    a: 'Your file is opened on your device. What’s needed to write your pack, such as its text, goes to our AI provider.',
+    links: [{ href: '/privacy.html', label: 'Read the privacy policy' }],
+  },
+  {
+    q: 'Can the AI make mistakes?',
+    a: 'Yes. Check anything important against your lecture notes, especially formulas, dates and figures.',
   },
 ]
 
@@ -278,8 +314,43 @@ export default function Landing({
       </section>
       )}
 
+      {!home && (
+      <section aria-labelledby="faq" className="mx-auto w-full max-w-3xl">
+        <h2 id="faq" className="text-center text-2xl font-bold tracking-tight text-balance text-stone-900 sm:text-3xl">
+          Common questions
+        </h2>
+        <div className="card mt-6 divide-y divide-stone-200 px-5 sm:px-6">
+          {FAQ.map((item) => (
+            <details key={item.q} className="group">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-semibold text-stone-900 [&::-webkit-details-marker]:hidden">
+                {item.q}
+                <ChevronDown className="size-5 shrink-0 text-stone-500 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <p className="pb-4 text-sm leading-relaxed text-stone-600">{item.a}</p>
+              {item.links && (
+                <p className="-mt-2 flex flex-wrap gap-x-5 pb-2 text-sm">
+                  {item.links.map((l) => (
+                    <a key={l.href} href={l.href} className="inline-flex h-10 items-center font-semibold text-brand-700 underline-offset-2 hover:underline">
+                      {l.label}
+                    </a>
+                  ))}
+                </p>
+              )}
+            </details>
+          ))}
+        </div>
+      </section>
+      )}
+
       <footer className="border-t border-stone-200 pt-8 text-center text-sm text-stone-500">
         <p>StudyPack · Built for students who’d rather understand than cram.</p>
+        <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-2">
+          {EXAM_LINKS.map((l) => (
+            <a key={l.href} href={l.href} className="font-medium text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline">
+              {l.label} practice
+            </a>
+          ))}
+        </p>
         <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-2">
           <a href="/privacy.html" className="font-medium text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline">
             Privacy
