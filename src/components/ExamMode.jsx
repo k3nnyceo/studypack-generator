@@ -163,6 +163,16 @@ export function ExamRunning({ exam, setExam, tabs = false }) {
       return { flagged: next }
     })
 
+  // Long subjects (a full JAMB mock) have more number buttons than fit, so the
+  // list scrolls by itself and keeps the current one in view.
+  const numbers = useRef(null)
+  const longList = deck.filter((q) => !subjects.length || q.moduleTitle === question.moduleTitle).length > 28
+  useEffect(() => {
+    const list = numbers.current
+    const current = list?.querySelector('[aria-current=step]')
+    if (longList && current) list.scrollTop = current.offsetTop - (list.clientHeight - current.offsetHeight) / 2
+  }, [index, longList])
+
   const urgent = left < 60_000
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -206,7 +216,7 @@ export function ExamRunning({ exam, setExam, tabs = false }) {
         </nav>
       )}
 
-      <nav aria-label="Questions" className="flex flex-wrap gap-1.5">
+      <nav ref={numbers} aria-label="Questions" className={`flex flex-wrap gap-1.5 ${longList ? 'relative -mx-1 max-h-32 overflow-y-auto overscroll-contain p-1' : ''}`}>
         {deck.map((q, i) => (subjects.length > 1 && q.moduleTitle !== question.moduleTitle ? null : (
           <button
             key={q.id}
@@ -401,7 +411,9 @@ export function ExamResults({ exam, modules, onRestart, onExit, onShown, onResul
 
 const formatClock = (ms) => {
   const s = Math.ceil(ms / 1000)
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  const two = (n) => String(n).padStart(2, '0')
+  const h = Math.floor(s / 3600)
+  return h ? `${h}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`
 }
 
 function formatDuration(seconds) {

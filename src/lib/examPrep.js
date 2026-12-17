@@ -17,16 +17,20 @@ export const SUBJECTS = {
 }
 
 // JAMB: English and three others, 180 questions in 120 minutes, so 40 seconds
-// each. Ours are shorter mocks at the same pace. `min` and `max` count the
+// each. Ours are short mocks at the same pace, or FULL: JAMB's own length
+// (`full`: questions for each subject). `min` and `max` count the
 // subjects to pick; `fixed` is always included.
 export const EXAMS = {
-  jamb: { name: 'JAMB', about: 'Use of English and three other subjects, at JAMB’s pace: 40 seconds a question.', fixed: ['english'], min: 4, max: 4, pace: 40 },
+  jamb: { name: 'JAMB', about: 'Use of English and three other subjects, at JAMB’s pace: 40 seconds a question.', fixed: ['english'], min: 4, max: 4, pace: 40, full: (subject) => (subject === 'english' ? 60 : 40) },
   waec: { name: 'WAEC', about: 'Objective questions in one subject, graded A1 to F9.', fixed: [], min: 1, max: 1, pace: 75 },
   putme: { name: 'Post-UTME', about: 'Quick questions in up to four subjects. Every school sets its own, so check which subjects yours asks for.', fixed: [], min: 1, max: 4, pace: 30 },
 }
 
 // Questions per subject.
 export const LENGTHS = [10, 20]
+export const FULL = 'full'
+export const lengthsFor = (exam) => (EXAMS[exam].full ? [...LENGTHS, FULL] : LENGTHS)
+export const questionsFor = (exam, subject, perSubject) => (perSubject === FULL ? EXAMS[exam].full(subject) : perSubject)
 
 // The picks with one subject tapped: on or off, never past the exam's limit
 // (for a single-subject exam, tapping another swaps it).
@@ -66,11 +70,8 @@ function sitting(exam, picked, now) {
 }
 
 export function buildMock({ exam, subjects, perSubject, seen = [], now = Date.now() }) {
-  return sitting(
-    exam,
-    subjects.flatMap((s) => fresh(s, seen).slice(0, perSubject)),
-    now,
-  )
+  const picked = subjects.flatMap((s) => fresh(s, seen).slice(0, questionsFor(exam, s, perSubject)))
+  return { ...sitting(exam, picked, now), full: perSubject === FULL }
 }
 
 // Practice on the topics a mock went wrong on (`weak`, from markMock): up to
@@ -137,21 +138,21 @@ export function markMock({ exam, subjects, deck, answers, drill }) {
 }
 
 // What a student posts about a mock. A low score isn't shown off.
-export function mockMessage({ exam, headline, percent }) {
+export function mockMessage({ exam, full, headline, percent }) {
   const name = EXAMS[exam].name
   if (percent < 50) return `Practising for ${name} on StudyPack: timed mocks with every answer explained. Try one free:`
-  return `I got ${headline} on a ${name} practice mock on StudyPack ${percent >= 80 ? '🔥' : '💪'} Can you beat it? Free to try:`
+  return `I got ${headline} on a ${full ? 'full-length ' : ''}${name} practice mock on StudyPack ${percent >= 80 ? '🔥' : '💪'} Can you beat it? Free to try:`
 }
 
 // The result as a WhatsApp message for a parent, sent by the student: the
 // score, each subject and what to work on, and plainly not an official result.
-export function parentReport({ exam, headline, correct, total, bySubject, weak }) {
+export function parentReport({ exam, full, headline, correct, total, bySubject, weak }) {
   const name = EXAMS[exam].name
-  const lines = [`My ${name} practice mock on StudyPack`, '', `*Score: ${headline}* (${correct} of ${total} correct)`]
+  const lines = [`My ${full ? 'full-length ' : ''}${name} practice mock on StudyPack`, '', `*Score: ${headline}* (${correct} of ${total} correct)`]
   if (bySubject.length > 1) lines.push('', ...bySubject.map((s) => `${s.name}: ${s.correct}/${s.total}`))
   else lines.push(`Subject: ${bySubject[0].name}`)
   if (weak.length) lines.push('', 'I need to work on:', ...weak.slice(0, 3).map((w) => `- ${w.topic}${bySubject.length > 1 ? ` (${w.subject})` : ''}`))
-  lines.push('', `This is a short practice mock, not an official ${name} result.`, 'See what I’m using:')
+  lines.push('', `This is a ${full ? 'full-length' : 'short'} practice mock, not an official ${name} result.`, 'See what I’m using:')
   return lines.join('\n')
 }
 

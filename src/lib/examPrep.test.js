@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BANK_SIZE, EXAMS, buildDrill, buildMock, LENGTHS, markMock, markSeen, mockMessage, parentReport, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, topicsOf, waecGrade } from './examPrep.js'
+import { BANK_SIZE, EXAMS, FULL, buildDrill, buildMock, LENGTHS, lengthsFor, markMock, markSeen, mockMessage, parentReport, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, topicsOf, waecGrade } from './examPrep.js'
 import { EXAM_QUESTIONS } from './examQuestions.js'
 import { examPrepUrl, MOCKS, readMockParam } from './mockLinks.js'
 
@@ -99,6 +99,25 @@ test('the question bank lists every topic, and each can be practised alone', () 
     }
   }
   assert.equal(total, BANK_SIZE)
+})
+
+test('a full JAMB mock: 180 questions in 120 minutes, for any subjects', () => {
+  assert.deepEqual(lengthsFor('waec'), LENGTHS)
+  assert.ok(lengthsFor('jamb').includes(FULL))
+  const others = Object.keys(SUBJECTS).filter((s) => s !== 'english')
+  for (let i = 0; i < others.length; i++) {
+    const three = [0, 1, 2].map((k) => others[(i + k) % others.length])
+    const mock = buildMock({ exam: 'jamb', subjects: ['english', ...three], perSubject: FULL, now: 0 })
+    assert.equal(mock.deck.length, 180, three.join())
+    assert.equal(new Set(mock.deck.map((q) => q.id)).size, 180)
+    assert.equal(mock.deck.filter((q) => q.moduleTitle === SUBJECTS.english).length, 60)
+    assert.equal(mock.endsAt, 120 * 60 * 1000)
+    // Each subject counts for 100, whatever its number of questions.
+    mock.deck.forEach((q) => q.moduleTitle === SUBJECTS.english && mock.answers.set(q.id, q.options[q.correctIndex]))
+    const marked = markMock(mock)
+    assert.equal(marked.headline, '100/400')
+    assert.match(parentReport({ ...mock, ...marked }), /full-length practice mock, not an official JAMB result/)
+  }
 })
 
 test('WAEC grade boundaries', () => {

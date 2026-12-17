@@ -8,6 +8,12 @@
 // CONTACT_EMAIL from src/config.js.
 export const announcements = (discordUrl, contactEmail) => [
   {
+    id: '2026-12-full-jamb',
+    title: 'Sit a full JAMB practice mock',
+    body: '180 questions in 2 hours, the same length as the real exam. Choose "Full exam" in Exam prep. Your answers are saved as you go, and it’s free.',
+    cta: { label: 'Open Exam prep', view: 'exams' },
+  },
+  {
     id: '2026-12-exam-prep-arts',
     title: 'Exam prep: 500 questions, pick any topic',
     body: 'Literature and CRS are in, with more Biology, Economics and Government. The new question bank lets you choose a subject and practise one topic at a time, with every answer explained.',

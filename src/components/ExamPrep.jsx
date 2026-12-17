@@ -1,6 +1,6 @@
 import { Check, Clock, MessageCircle, Target, Timer, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { BANK_SIZE, buildDrill, buildMock, DRILL_TOPICS, EXAMS, LENGTHS, markMock, markSeen, mockMessage, parentReport, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, topicsOf } from '../lib/examPrep.js'
+import { BANK_SIZE, buildDrill, buildMock, DRILL_TOPICS, EXAMS, FULL, lengthsFor, LENGTHS, markMock, markSeen, mockMessage, parentReport, questionsFor, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, topicsOf } from '../lib/examPrep.js'
 import { doneBy, useNow } from '../lib/feel.js'
 import { examPrepUrl } from '../lib/mockLinks.js'
 import { whatsappShareUrl } from '../lib/shareLinks.js'
@@ -49,7 +49,7 @@ export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
     return (
       <div className="space-y-4">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-          <h1 className="text-lg font-bold tracking-tight text-stone-900">{mock.drill ? 'Topic practice' : `${EXAMS[mock.exam].name} practice mock`}</h1>
+          <h1 className="text-lg font-bold tracking-tight text-stone-900">{mock.drill ? 'Topic practice' : `${mock.full ? 'Full ' : ''}${EXAMS[mock.exam].name} practice mock`}</h1>
           <Button variant="ghost" size="sm" icon={X} onClick={() => setQuitting(true)}>
             Quit
           </Button>
@@ -82,7 +82,7 @@ export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
         onShown={onStudied}
         onResults={() => {
           if (mock.drill) return // practice, not a score to keep
-          const next = [{ exam: mock.exam, headline: result.headline, at: mock.submittedAt }, ...last].slice(0, 10)
+          const next = [{ exam: mock.exam, full: mock.full, headline: result.headline, at: mock.submittedAt }, ...last].slice(0, 10)
           setLast(next)
           savePrep({ last: next })
         }}
@@ -113,7 +113,7 @@ export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
         {!mock.drill && (
           <div className="mt-6 space-y-3">
             <a
-              href={whatsappShareUrl(parentReport({ exam: mock.exam, ...result }), examPrepUrl({ exam: mock.exam, ref: 'parent-mock' }))}
+              href={whatsappShareUrl(parentReport({ exam: mock.exam, full: mock.full, ...result }), examPrepUrl({ exam: mock.exam, ref: 'parent-mock' }))}
               target="_blank"
               rel="noopener noreferrer"
               className={buttonClasses({ variant: 'secondary', size: 'md', className: 'w-full max-w-md' })}
@@ -121,7 +121,7 @@ export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
               <MessageCircle className="size-4" strokeWidth={2.25} aria-hidden />
               Send result to a parent
             </a>
-            <ShareMenu className="justify-center" text={mockMessage({ exam: mock.exam, ...result })} url={examPrepUrl({ exam: mock.exam, ref: inviteCode ?? 'share-mock' })} />
+            <ShareMenu className="justify-center" text={mockMessage({ exam: mock.exam, full: mock.full, ...result })} url={examPrepUrl({ exam: mock.exam, ref: inviteCode ?? 'share-mock' })} />
           </div>
         )}
       </ExamResults>
@@ -180,7 +180,7 @@ function Setup({ last, onStart }) {
   const now = useNow()
   const { about, fixed, min, max, pace } = EXAMS[exam]
 
-  const count = picked.length * perSubject
+  const count = picked.reduce((n, s) => n + questionsFor(exam, s, perSubject), 0)
   const seconds = count * pace
   const short = min - picked.length
   const full = max > 1 && picked.length >= max
@@ -188,6 +188,7 @@ function Setup({ last, onStart }) {
   function choose(next) {
     setExam(next)
     setPicked((p) => startSubjects(next, p))
+    if (!lengthsFor(next).includes(perSubject)) setPerSubject(LENGTHS[0])
   }
 
   function start() {
@@ -250,15 +251,15 @@ function Setup({ last, onStart }) {
         <div>
           <p className="mb-2 text-sm font-semibold text-stone-800">{max === 1 ? 'Questions' : 'Questions per subject'}</p>
           <div className="grid grid-cols-2 gap-2">
-            {LENGTHS.map((n) => (
+            {lengthsFor(exam).map((n) => (
               <button
                 key={n}
                 type="button"
                 aria-pressed={perSubject === n}
                 onClick={() => setPerSubject(n)}
-                className={`h-11 rounded-xl text-sm font-medium ring-1 transition ${perSubject === n ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-stone-700 ring-stone-200 hover:bg-stone-50'}`}
+                className={`h-11 rounded-xl text-sm font-medium ring-1 transition ${n === FULL ? 'col-span-2' : ''} ${perSubject === n ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-stone-700 ring-stone-200 hover:bg-stone-50'}`}
               >
-                {n} questions
+                {n === FULL ? 'Full exam: 180 questions, 2 hours' : `${n} questions`}
               </button>
             ))}
           </div>
@@ -275,6 +276,7 @@ function Setup({ last, onStart }) {
               <span>
                 <span className="font-semibold">{count} questions</span> in <span className="font-semibold">{minutes(seconds)}</span>
                 <span className="block text-sm text-stone-500">Start now and you’re done by {doneBy(seconds * 1000, now)}</span>
+                {perSubject === FULL && <span className="block text-sm text-stone-500">Your answers are saved as you go, but the clock keeps running if you leave.</span>}
               </span>
             )}
           </p>
@@ -295,7 +297,8 @@ function Setup({ last, onStart }) {
             {last.slice(0, 5).map((l) => (
               <li key={l.at} className="flex items-center justify-between gap-3 py-2">
                 <span className="text-stone-600">
-                  {EXAMS[l.exam].name} · {new Date(l.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })}
+                  {EXAMS[l.exam].name}
+                  {l.full ? ' (full)' : ''} · {new Date(l.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' })}
                 </span>
                 <span className="font-semibold text-stone-900 tabular-nums">{l.headline}</span>
               </li>
