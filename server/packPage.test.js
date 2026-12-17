@@ -117,6 +117,21 @@ test('a shared past-paper score gets its own preview and picture; nonsense is ig
   assert.match(JSON.stringify(scoreCardElement({ got: 3, of: 4, course: 'CHM 102' })), /3\/4.*on CHM 102 past questions/)
 })
 
+test('an Exam prep link gets its exam in the preview and picture; nonsense is ignored', async () => {
+  const page = fakeRes()
+  await handlePackPage(req('/?mock=jamb&ref=x'), page, { store: memoryStore(), env: {}, load: async () => html })
+  assert.match(page.body, /<title>Free JAMB practice mock \| StudyPack<\/title>/)
+  assert.match(page.body, /twitter:image" content="https:\/\/studypack-generator\.vercel\.app\/api\/pack-page\?image=1&amp;mock=jamb"/)
+  const other = fakeRes()
+  await handlePackPage(req('/?mock=constructor'), other, { store: memoryStore(), env: {}, load: async () => html })
+  assert.equal(other.body, html)
+  const drawn = fakeRes()
+  let drew
+  await handleOgImage(req('/api/pack-page?image=1&mock=waec'), drawn, { store: memoryStore(), renderMock: (m) => ((drew = m), new Response(new Uint8Array([137, 80, 78, 71]))) })
+  assert.equal(drawn.status, 200)
+  assert.equal(drew.name, 'WAEC')
+})
+
 test('a class invite gets the class in its preview and picture, never the board', async () => {
   const classStore = memoryClassStore()
   await classStore.putClass({ id: 'ab12cd34', name: 'EEE 207 · 300L <b>', owner: 'rep', ownerName: 'Chiamaka', pack: { title: 'Measurement – Study Guide', fingerprint: 'p1' }, createdAt: 1 })

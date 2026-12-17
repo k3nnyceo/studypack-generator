@@ -140,6 +140,44 @@ export function scoreCardElement({ got, of, course }) {
 
 export const scoreCardImage = (s) => new ImageResponse(scoreCardElement(s), { width: 1200, height: 630, fonts: CARD_FONTS })
 
+// An Exam prep link ({ name, about }, src/lib/mockLinks.js).
+export function mockCardElement({ name, about }) {
+  return h(
+    'div',
+    {
+      width: '100%',
+      height: '100%',
+      flexDirection: 'column',
+      justifyContent: 'space-between',
+      padding: '64px 72px',
+      background: 'linear-gradient(135deg, #8759ee 0%, #6231c4 55%, #43257f 100%)',
+      color: '#ffffff',
+      fontFamily: 'Jakarta',
+    },
+    h(
+      'div',
+      { alignItems: 'center', gap: 20 },
+      img(icon, { width: 72, height: 72, borderRadius: 18 }),
+      h('div', { fontSize: 36, fontWeight: 800 }, 'StudyPack'),
+      h('div', { marginLeft: 'auto', padding: '10px 22px', borderRadius: 999, background: '#fde68a', color: '#43257f', fontSize: 26, fontWeight: 800 }, 'Free · No sign-up'),
+    ),
+    h(
+      'div',
+      { flexDirection: 'column', gap: 18 },
+      h('div', { fontSize: name.length > 5 ? 82 : 108, fontWeight: 800, lineHeight: 1.02, letterSpacing: -3 }, `${name} practice mock`),
+      h('div', { fontSize: 36, fontWeight: 600, color: 'rgba(255,255,255,0.88)' }, about),
+    ),
+    h(
+      'div',
+      { alignItems: 'center', justifyContent: 'space-between', fontSize: 28, fontWeight: 600 },
+      h('div', { color: 'rgba(255,255,255,0.88)' }, 'Timed · Every answer explained'),
+      h('div', { color: 'rgba(255,255,255,0.7)' }, 'studypack-generator.vercel.app'),
+    ),
+  )
+}
+
+export const mockCardImage = (m) => new ImageResponse(mockCardElement(m), { width: 1200, height: 630, fonts: CARD_FONTS })
+
 // A class invite ({ name, ownerName, pack }, server/packPage.js classSummary).
 // No member count: the picture is cached for a day, the count changes.
 export function classCardElement({ name, ownerName, pack }) {

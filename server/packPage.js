@@ -7,7 +7,7 @@
 //   GET /api/pack-page?pack=<id>          the app's page with that pack's title,
 //                                         description and picture in its preview tags
 //   GET /api/pack-page?image=1&pack=<id>  the picture: a 1200×630 PNG (server/shareCard.js)
-//   (and the same with streak=…, score=… or class=<id> in place of pack)
+//   (and the same with streak=…, score=…, class=<id> or mock=jamb in place of pack)
 //
 // Both are one Vercel function (api/pack-page.js): the Hobby plan allows 12.
 //
@@ -17,9 +17,10 @@
 import { readFile } from 'node:fs/promises'
 import { siteUrl } from './billing.js'
 import { sendJson } from './http.js'
-import { classCardImage, packCardImage, scoreCardImage, streakCardImage } from './shareCard.js'
+import { classCardImage, mockCardImage, packCardImage, scoreCardImage, streakCardImage } from './shareCard.js'
 import { packSummary } from './shared.js'
 import { CLASS_ID } from '../src/lib/classBoard.js'
+import { MOCKS, readMockParam } from '../src/lib/mockLinks.js'
 import { packLabel, readScoreParams, readStreakParams } from '../src/lib/shareLinks.js'
 
 const escapeAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -153,6 +154,29 @@ export function withClassPreview(html, c, origin) {
   return html
 }
 
+// The page with an Exam prep link's preview tags (/?mock=jamb).
+const mockOf = (req) => readMockParam(new URL(req.url, 'http://localhost').searchParams)
+export function withMockPreview(html, exam, origin) {
+  const { name } = MOCKS[exam]
+  const title = `Free ${name} practice mock | StudyPack`
+  const description = `Sit a short timed ${name} practice mock. See your score, learn from every answer and practise the topics you missed. Free, no sign-up.`
+  const image = `${origin}/api/pack-page?image=1&mock=${exam}`
+  const set = (pattern, value) => {
+    html = html.replace(pattern, (_m, start, end) => `${start}${escapeAttr(value)}${end}`)
+  }
+  html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttr(title)}</title>`)
+  set(/(<meta name="description" content=")[^"]*(")/, description)
+  set(/(<meta property="og:title" content=")[^"]*(")/, title)
+  set(/(<meta property="og:description" content=")[^"]*(")/, description)
+  set(/(<meta property="og:url" content=")[^"]*(")/, `${origin}/?mock=${exam}`)
+  set(/(<meta property="og:image" content=")[^"]*(")/, image)
+  set(/(<meta property="og:image:alt" content=")[^"]*(")/, `Free ${name} practice mock on StudyPack`)
+  set(/(<meta name="twitter:title" content=")[^"]*(")/, title)
+  set(/(<meta name="twitter:description" content=")[^"]*(")/, description)
+  set(/(<meta name="twitter:image" content=")[^"]*(")/, image)
+  return html
+}
+
 export async function handlePackPage(req, res, { store, classStore, env = process.env, load = loadIndexHtml } = {}) {
   const origin = siteUrl(req, env)
   let html
@@ -164,6 +188,7 @@ export async function handlePackPage(req, res, { store, classStore, env = proces
     res.writeHead(302, { Location: `/#/explore` })
     return res.end()
   }
+  const mock = mockOf(req)
   const streak = streakOf(req)
   const score = streak ? null : scoreOf(req)
   const classId = streak || score ? null : classIdOf(req)
@@ -180,11 +205,13 @@ export async function handlePackPage(req, res, { store, classStore, env = proces
           ? withClassPreview(html, group, origin)
           : pack
             ? withPackPreview(html, pack, origin)
-            : html,
+            : mock
+              ? withMockPreview(html, mock, origin)
+              : html,
   )
 }
 
-export async function handleOgImage(req, res, { store, classStore, render = packCardImage, renderStreak = streakCardImage, renderClass = classCardImage, renderScore = scoreCardImage } = {}) {
+export async function handleOgImage(req, res, { store, classStore, render = packCardImage, renderStreak = streakCardImage, renderClass = classCardImage, renderScore = scoreCardImage, renderMock = mockCardImage } = {}) {
   const streak = streakOf(req)
   if (streak) return sendPng(res, () => renderStreak(streak))
   const score = scoreOf(req)
@@ -198,6 +225,8 @@ export async function handleOgImage(req, res, { store, classStore, render = pack
   }
   const pack = await packSummary(store, packIdOf(req)).catch(() => null)
   if (!pack) {
+    const mock = mockOf(req)
+    if (mock) return sendPng(res, () => renderMock(MOCKS[mock]))
     res.writeHead(302, { Location: '/og-image.jpg' })
     return res.end()
   }

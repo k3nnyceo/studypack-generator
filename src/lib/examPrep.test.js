@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildDrill, buildMock, examPrepUrl, LENGTHS, markMock, markSeen, mockMessage, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, waecGrade } from './examPrep.js'
+import { EXAMS, buildDrill, buildMock, LENGTHS, markMock, markSeen, mockMessage, parentReport, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, waecGrade } from './examPrep.js'
 import { EXAM_QUESTIONS } from './examQuestions.js'
+import { examPrepUrl, MOCKS, readMockParam } from './mockLinks.js'
 
 const memory = () => {
   const data = new Map()
@@ -118,5 +119,24 @@ test('a mock survives a reload, and broken storage starts fresh', () => {
 test('shares show off a good score only, and link to Exam prep', () => {
   assert.match(mockMessage({ exam: 'jamb', headline: '310/400', percent: 78 }), /310\/400/)
   assert.doesNotMatch(mockMessage({ exam: 'jamb', headline: '120/400', percent: 30 }), /120/)
-  assert.equal(examPrepUrl({ origin: 'https://x.test', ref: 'i-1' }), 'https://x.test/?ref=i-1#/exams')
+  assert.equal(examPrepUrl({ origin: 'https://x.test', exam: 'waec', ref: 'i-1' }), 'https://x.test/?mock=waec&ref=i-1#/exams')
+  assert.deepEqual(Object.keys(MOCKS), Object.keys(EXAMS))
+  for (const id of Object.keys(EXAMS)) assert.equal(MOCKS[id].name, EXAMS[id].name)
+  assert.equal(readMockParam(new URLSearchParams('mock=jamb')), 'jamb')
+  for (const bad of ['', 'mock=', 'mock=toString', 'mock=%3Cb%3E']) assert.equal(readMockParam(new URLSearchParams(bad)), null, bad)
+})
+
+test('the result for a parent: score, subjects, what to work on, and not official', () => {
+  const mock = buildMock({ exam: 'jamb', subjects: ['english', 'mathematics', 'physics', 'chemistry'], perSubject: 10 })
+  mock.deck.slice(0, 30).forEach((q) => mock.answers.set(q.id, q.options[q.correctIndex]))
+  const text = parentReport({ exam: 'jamb', ...markMock(mock) })
+  assert.match(text, /Score: 300\/400\* \(30 of 40 correct\)/)
+  assert.match(text, /Use of English: 10\/10\n.*\n.*\nChemistry: 0\/10/)
+  assert.equal(text.match(/^- .* \(Chemistry\)$/gm).length, 3)
+  assert.match(text, /not an official JAMB result/)
+  const one = buildMock({ exam: 'waec', subjects: ['biology'], perSubject: 10 })
+  one.deck.forEach((q) => one.answers.set(q.id, q.options[q.correctIndex]))
+  const full = parentReport({ exam: 'waec', ...markMock(one) })
+  assert.match(full, /Score: A1\*.*\nSubject: Biology/)
+  assert.doesNotMatch(full, /work on/)
 })

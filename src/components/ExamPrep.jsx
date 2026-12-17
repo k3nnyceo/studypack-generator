@@ -1,18 +1,27 @@
-import { Check, Clock, Target, Timer, X } from 'lucide-react'
+import { Check, Clock, MessageCircle, Target, Timer, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { buildDrill, buildMock, DRILL_TOPICS, EXAMS, examPrepUrl, LENGTHS, markMock, markSeen, mockMessage, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject } from '../lib/examPrep.js'
+import { buildDrill, buildMock, DRILL_TOPICS, EXAMS, LENGTHS, markMock, markSeen, mockMessage, parentReport, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject } from '../lib/examPrep.js'
 import { doneBy, useNow } from '../lib/feel.js'
+import { examPrepUrl } from '../lib/mockLinks.js'
+import { whatsappShareUrl } from '../lib/shareLinks.js'
 import ConfirmSheet from './ConfirmSheet.jsx'
 import { ExamResults, ExamRunning } from './ExamMode.jsx'
 import ShareMenu from './ShareMenu.jsx'
+import { buttonClasses } from './buttonStyles.js'
 import { Button, Eyebrow } from './ui.jsx'
+
+let linkUsed = false // a shared link's exam is chosen once, not on every visit to the screen
 
 // Exam prep: timed mocks for JAMB, WAEC and Post-UTME (src/lib/examPrep.js),
 // free and without signing in. A mock being sat is saved on the device as it
 // goes, so a reload or a phone that closes the tab doesn't lose it; the clock
-// keeps running, like the real thing.
-export default function ExamPrep({ onStudied, inviteCode }) {
-  const [saved] = useState(readPrep)
+// keeps running, like the real thing. `linkedExam`: the exam in a shared link.
+export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
+  const [saved] = useState(() => {
+    if (linkedExam && !linkUsed) savePrep({ exam: linkedExam })
+    linkUsed = true
+    return readPrep()
+  })
   const [mock, setMock] = useState(saved.running)
   const [last, setLast] = useState(saved.last)
   const [quitting, setQuitting] = useState(false)
@@ -101,7 +110,20 @@ export default function ExamPrep({ onStudied, inviteCode }) {
             </Button>
           </div>
         )}
-        {!mock.drill && <ShareMenu className="mt-6 justify-center" text={mockMessage({ exam: mock.exam, ...result })} url={examPrepUrl({ ref: inviteCode ?? 'share-mock' })} />}
+        {!mock.drill && (
+          <div className="mt-6 space-y-3">
+            <a
+              href={whatsappShareUrl(parentReport({ exam: mock.exam, ...result }), examPrepUrl({ exam: mock.exam, ref: 'parent-mock' }))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClasses({ variant: 'secondary', size: 'md', className: 'w-full max-w-md' })}
+            >
+              <MessageCircle className="size-4" strokeWidth={2.25} aria-hidden />
+              Send result to a parent
+            </a>
+            <ShareMenu className="justify-center" text={mockMessage({ exam: mock.exam, ...result })} url={examPrepUrl({ exam: mock.exam, ref: inviteCode ?? 'share-mock' })} />
+          </div>
+        )}
       </ExamResults>
     )
   }

@@ -132,8 +132,17 @@ export function mockMessage({ exam, headline, percent }) {
   return `I got ${headline} on a ${name} practice mock on StudyPack ${percent >= 80 ? '🔥' : '💪'} Can you beat it? Free to try:`
 }
 
-// The Exam prep screen's own address, for shares.
-export const examPrepUrl = ({ origin = window.location.origin, ref = 'share-mock' } = {}) => `${origin}/?ref=${encodeURIComponent(ref)}#/exams`
+// The result as a WhatsApp message for a parent, sent by the student: the
+// score, each subject and what to work on, and plainly not an official result.
+export function parentReport({ exam, headline, correct, total, bySubject, weak }) {
+  const name = EXAMS[exam].name
+  const lines = [`My ${name} practice mock on StudyPack`, '', `*Score: ${headline}* (${correct} of ${total} correct)`]
+  if (bySubject.length > 1) lines.push('', ...bySubject.map((s) => `${s.name}: ${s.correct}/${s.total}`))
+  else lines.push(`Subject: ${bySubject[0].name}`)
+  if (weak.length) lines.push('', 'I need to work on:', ...weak.slice(0, 3).map((w) => `- ${w.topic}${bySubject.length > 1 ? ` (${w.subject})` : ''}`))
+  lines.push('', `This is a short practice mock, not an official ${name} result.`, 'See what I’m using:')
+  return lines.join('\n')
+}
 
 // On this device: { exam, picks, running, last: [{ exam, headline, at }], seen: [question ids] }.
 const KEY = 'studypack.examprep.v1'

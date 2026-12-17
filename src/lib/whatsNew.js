@@ -8,6 +8,12 @@
 // CONTACT_EMAIL from src/config.js.
 export const announcements = (discordUrl, contactEmail) => [
   {
+    id: '2026-12-parent-result',
+    title: 'Show your mock result at home',
+    body: 'Finished a JAMB, WAEC or Post-UTME mock? Tap "Send result to a parent" to WhatsApp your score, each subject and what you’re working on. You choose who gets it.',
+    cta: { label: 'Try a mock', view: 'exams' },
+  },
+  {
     id: '2026-12-exam-prep-weak',
     title: 'Missed it in the mock? Practise it',
     body: 'After a JAMB, WAEC or Post-UTME mock, tap "Practise these topics" for questions on just what you missed. There are 160 new questions in English, Maths, Physics and Chemistry, and each mock gives you ones you haven’t seen first.',
