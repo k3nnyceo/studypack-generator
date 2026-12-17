@@ -8,6 +8,12 @@
 // CONTACT_EMAIL from src/config.js.
 export const announcements = (discordUrl, contactEmail) => [
   {
+    id: '2026-12-waec-theory',
+    title: 'WAEC theory practice, marked by Neo',
+    body: '24 written questions for Paper 2 in Maths, Physics, Chemistry, Biology, Economics and Government. Write your answer and Neo marks it against what an examiner looks for. In Exam prep, choose WAEC.',
+    cta: { label: 'Open Exam prep', view: 'exams' },
+  },
+  {
     id: '2026-12-mark-theory',
     title: 'Neo marks your written answers',
     body: 'In a pack’s Theory tab, write your answer as you would in the exam and tap "Mark my answer". Neo gives you a score, says which points you got and missed, and what would earn more marks.',

@@ -1,12 +1,14 @@
-import { Check, Clock, MessageCircle, Target, Timer, X } from 'lucide-react'
+import { ArrowLeft, Check, Clock, MessageCircle, PenLine, Target, Timer, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { BANK_SIZE, buildDrill, buildMock, DRILL_TOPICS, EXAMS, FULL, lengthsFor, LENGTHS, markMock, markSeen, mockMessage, parentReport, questionsFor, readPrep, savePrep, startSubjects, SUBJECTS, toggleSubject, topicsOf } from '../lib/examPrep.js'
 import { doneBy, useNow } from '../lib/feel.js'
 import { examPrepUrl } from '../lib/mockLinks.js'
 import { whatsappShareUrl } from '../lib/shareLinks.js'
+import { theoryItems, WAEC_THEORY } from '../lib/waecTheory.js'
 import ConfirmSheet from './ConfirmSheet.jsx'
 import { ExamResults, ExamRunning } from './ExamMode.jsx'
 import ShareMenu from './ShareMenu.jsx'
+import Theory from './Theory.jsx'
 import { buttonClasses } from './buttonStyles.js'
 import { Button, Eyebrow } from './ui.jsx'
 
@@ -16,7 +18,8 @@ let linkUsed = false // a shared link's exam is chosen once, not on every visit 
 // free and without signing in. A mock being sat is saved on the device as it
 // goes, so a reload or a phone that closes the tab doesn't lose it; the clock
 // keeps running, like the real thing. `linkedExam`: the exam in a shared link.
-export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
+// `neo` (as for Theory.jsx) lets Neo mark WAEC theory answers.
+export default function ExamPrep({ onStudied, inviteCode, linkedExam, neo = null }) {
   const [saved] = useState(() => {
     if (linkedExam && !linkUsed) savePrep({ exam: linkedExam })
     linkUsed = true
@@ -25,6 +28,7 @@ export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
   const [mock, setMock] = useState(saved.running)
   const [last, setLast] = useState(saved.last)
   const [quitting, setQuitting] = useState(false)
+  const [writing, setWriting] = useState(false) // WAEC theory practice open
   const submitted = Boolean(mock?.submittedAt)
 
   useEffect(() => {
@@ -38,12 +42,16 @@ export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
   }
 
   // Opening a mock or its results starts at the top of it.
-  const stage = !mock ? 'setup' : submitted ? 'results' : 'running'
+  const stage = !mock ? (writing ? 'theory' : 'setup') : submitted ? 'results' : 'running'
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [stage])
 
   const result = useMemo(() => (submitted ? markMock(mock) : null), [submitted, mock])
+
+  if (stage === 'theory') {
+    return <TheoryPractice onBack={() => setWriting(false)} onStudied={onStudied} neo={neo} />
+  }
 
   if (stage === 'running') {
     return (
@@ -128,7 +136,31 @@ export default function ExamPrep({ onStudied, inviteCode, linkedExam }) {
     )
   }
 
-  return <Setup last={last} onStart={begin} />
+  return <Setup last={last} onStart={begin} onTheory={() => setWriting(true)} />
+}
+
+const THEORY_SUBJECTS = Object.keys(WAEC_THEORY)
+const THEORY_COUNT = THEORY_SUBJECTS.reduce((n, s) => n + WAEC_THEORY[s].length, 0)
+
+// WAEC Paper 2: written questions with model answers and marking points, by
+// subject. Neo marks an answer, or the student ticks the points they made.
+function TheoryPractice({ onBack, onStudied, neo }) {
+  const items = useMemo(() => theoryItems(SUBJECTS), [])
+  return (
+    <div className="space-y-5">
+      <div className="mx-auto max-w-3xl">
+        <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={onBack} className="-ml-2">
+          Exam prep
+        </Button>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-stone-900">WAEC theory practice</h1>
+        <p className="mt-1 text-stone-600">
+          {neo ? 'Write your answer as you would in Paper 2, then let Neo mark it against what an examiner looks for.' : 'Write your answer as you would in Paper 2, then check it against the model answer.'}
+        </p>
+      </div>
+      <Theory items={items} modules={THEORY_SUBJECTS.map((s) => SUBJECTS[s])} allLabel="All subjects" onStudied={onStudied} neo={neo} />
+      <p className="mx-auto max-w-3xl text-sm text-stone-500">StudyPack wrote these questions on common syllabus topics. They aren’t real past questions.</p>
+    </div>
+  )
 }
 
 // Every question by subject and topic: tap a topic to practise up to ten.
@@ -172,7 +204,7 @@ function QuestionBank({ exam, seen, onStart }) {
   )
 }
 
-function Setup({ last, onStart }) {
+function Setup({ last, onStart, onTheory }) {
   const [saved] = useState(readPrep) // read again each time, for the latest picks
   const [exam, setExam] = useState(saved.exam)
   const [picked, setPicked] = useState(() => startSubjects(saved.exam, saved.picks))
@@ -285,6 +317,28 @@ function Setup({ last, onStart }) {
           </Button>
         </div>
       </section>
+
+      {exam === 'waec' && (
+        <section className="card p-5 sm:p-8" aria-labelledby="waec-theory">
+          <h2 id="waec-theory" className="text-lg font-bold text-stone-900">
+            Theory (Paper 2)
+          </h2>
+          <p className="mt-1 text-sm text-stone-600">
+            {THEORY_COUNT} written questions in {THEORY_SUBJECTS.map((s) => SUBJECTS[s]).join(', ')}. Write your answer, then get it marked against what an examiner looks for.
+          </p>
+          <Button
+            variant="secondary"
+            icon={PenLine}
+            onClick={() => {
+              savePrep({ exam, picks: picked }) // so coming back opens WAEC again
+              onTheory()
+            }}
+            className="mt-4 w-full"
+          >
+            Practise theory questions
+          </Button>
+        </section>
+      )}
 
       <QuestionBank exam={exam} seen={saved.seen} onStart={onStart} />
 

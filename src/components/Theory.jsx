@@ -17,8 +17,8 @@ const kept = new Map()
 // have Neo mark it against those points (server/marking.js), or reveal the
 // model answer and tick the points they covered for a self-marked score.
 // `neo` is { signedIn, authReady, online, canUpgrade, onOpenPlans } when AI is
-// on, else null (no marking).
-export default function Theory({ items, modules, onStudied, neo = null }) {
+// on, else null (no marking). `allLabel` names the chip that shows every question.
+export default function Theory({ items, modules, onStudied, neo = null, allLabel = 'All modules' }) {
   const [moduleFilter, setModuleFilter] = useState('all')
   const shown = items.filter((t) => moduleFilter === 'all' || t.moduleIndex === moduleFilter)
 
@@ -35,7 +35,7 @@ export default function Theory({ items, modules, onStudied, neo = null }) {
       <div className="card overflow-hidden p-4 sm:p-5">
         <div className="-mr-4 flex gap-2 overflow-x-auto pr-10 pb-1 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-3rem),transparent)] sm:-mr-5">
           <FilterChip active={moduleFilter === 'all'} onClick={() => setModuleFilter('all')}>
-            All modules <span className="tabular-nums opacity-70">{items.length}</span>
+            {allLabel} <span className="tabular-nums opacity-70">{items.length}</span>
           </FilterChip>
           {modules.map((title, m) => {
             const count = items.filter((t) => t.moduleIndex === m).length

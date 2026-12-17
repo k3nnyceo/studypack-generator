@@ -849,6 +849,17 @@ export default function App() {
     setAskOpen(true)
   }
 
+  // Neo marking written answers (Theory.jsx): in packs and in WAEC theory practice.
+  const markingNeo = AI_GENERATION_ENABLED
+    ? {
+        signedIn: Boolean(auth.user),
+        authReady: auth.ready,
+        online,
+        canUpgrade: Boolean(billing.billing?.paymentsEnabled) && billing.billing?.plan !== 'max',
+        onOpenPlans: () => navigate('plans'),
+      }
+    : null
+
   return (
     <div className="min-h-screen">
       {/* Page views per screen (src/lib/analytics.js). */}
@@ -1129,7 +1140,12 @@ export default function App() {
           {view === 'exams' && (
             <LoadBoundary onClose={() => navigate('home')}>
               <Suspense fallback={<SkeletonPage label="Loading exam prep" />}>
-                <ExamPrep onStudied={streak.studied} inviteCode={inviteCode} linkedExam={linkedMock} />
+                <ExamPrep
+                  onStudied={streak.studied}
+                  inviteCode={inviteCode}
+                  linkedExam={linkedMock}
+                  neo={markingNeo}
+                />
               </Suspense>
             </LoadBoundary>
           )}
@@ -1311,17 +1327,7 @@ export default function App() {
                   items={theoryItems}
                   modules={moduleTitles}
                   onStudied={streak.studied}
-                  neo={
-                    AI_GENERATION_ENABLED
-                      ? {
-                          signedIn: Boolean(auth.user),
-                          authReady: auth.ready,
-                          online,
-                          canUpgrade: Boolean(billing.billing?.paymentsEnabled) && billing.billing?.plan !== 'max',
-                          onOpenPlans: () => navigate('plans'),
-                        }
-                      : null
-                  }
+                  neo={markingNeo}
                 />
               )}
               {view === 'quiz' && (
