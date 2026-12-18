@@ -6,6 +6,10 @@
 import { EXAM_QUESTIONS } from './examQuestions.js'
 import { BANK_SIZE, EXAMS, SUBJECTS, WAEC_GRADES, topicsOf } from './examPrep.js'
 import { examPrepUrl } from './mockLinks.js'
+import { WAEC_THEORY } from './waecTheory.js'
+
+const THEORY_COUNT = Object.values(WAEC_THEORY).flat().length
+const THEORY_SUBJECTS = Object.keys(WAEC_THEORY).map((id) => SUBJECTS[id])
 
 export const EXAM_PAGES = {
   jamb: {
@@ -27,18 +31,24 @@ export const EXAM_PAGES = {
   },
   waec: {
     path: '/waec-practice.html',
-    title: 'Free WAEC practice questions with answers',
-    description: 'Practise WAEC objective questions by subject, with every answer explained, and get a grade from A1 to F9. Free, no sign-up.',
-    intro: 'Pick a subject, answer timed objective questions, and get a practice grade from A1 to F9 with every answer explained. It’s free and you don’t need an account.',
+    title: 'Free WAEC practice questions: objective and theory',
+    description: 'Practise WAEC objective and theory questions by subject, with explained answers, and get a practice grade from A1 to F9. Free, no sign-up.',
+    intro: 'Pick a subject, answer timed objective questions, and get a practice grade from A1 to F9 with every answer explained. Then try written theory questions with model answers. It’s free and you don’t need an account.',
     how: [
       'Pick one subject at a time.',
       'Choose 10 or 20 objective questions, with 75 seconds for each.',
       'You get a percentage and a practice grade from A1 to F9.',
       'Afterwards you see every answer explained and the topics to work on next.',
+      `For Paper 2, tap “Practise theory questions”: ${THEORY_COUNT} written questions with marks and model answers.`,
     ],
     grades: true,
+    theory: true,
     faq: [
-      ['Does it cover theory and practicals?', 'No. These mocks are objective questions only. Practise the essay and practical papers with your teacher or textbook too.'],
+      [
+        'Does it cover theory and practicals?',
+        `Theory, yes: ${THEORY_COUNT} written questions in ${THEORY_SUBJECTS.slice(0, -1).join(', ')} and ${THEORY_SUBJECTS.at(-1)}. It doesn’t cover practicals or English essays, so practise those with your teacher or textbook.`,
+      ],
+      ['Who marks my theory answers?', 'You can check your answer against the model answer and marking points. If you sign in, Neo, StudyPack’s AI tutor, can mark it for you within your plan’s limits. Neo can make mistakes, so check with your teacher too.'],
       ['Is the grade official?', 'No. It’s a practice grade from your percentage on our questions, to show you where you stand.'],
     ],
   },
@@ -76,6 +86,33 @@ export function samplesFor(exam) {
       return { subject, topic, question, options: [...others.slice(0, at), options[0], ...others.slice(at)], answer: at, why }
     }),
   )
+}
+
+// One written question from each theory subject, with its model answer.
+export function theoryHtml() {
+  return `
+      <h2>Try ${THEORY_SUBJECTS.length} WAEC theory questions</h2>
+      <p>One from each subject with theory practice. Write your answer on paper first, then compare.</p>
+${Object.entries(WAEC_THEORY)
+  .map(
+    ([subject, [q]]) => `      <article>
+        <p class="topic">${escapeHtml(`${SUBJECTS[subject]} · ${q.topic} · ${q.marks} marks`)}</p>
+        <p class="question">${escapeHtml(q.question)}</p>
+        <details>
+          <summary>Show the model answer</summary>
+${q.modelAnswer
+  .split('\n\n')
+  .map((part) => `          <p>${escapeHtml(part).replaceAll('\n', '<br />')}</p>`)
+  .join('\n')}
+          <p><strong>Marks are for:</strong></p>
+          <ul>
+${q.markingPoints.map((point) => `            <li>${escapeHtml(point)}</li>`).join('\n')}
+          </ul>
+        </details>
+      </article>`,
+  )
+  .join('\n')}
+`
 }
 
 export function examPageHtml(exam, site) {
@@ -154,7 +191,7 @@ ${q.options.map((o) => `          <li>${escapeHtml(o)}</li>`).join('\n')}
   )
   .join('\n')}
       <p><a class="start" href="${start}">Practise with a timed mock</a></p>
-
+${page.theory ? theoryHtml() : ''}
       <h2>Topics in the question bank</h2>
       <p>${BANK_SIZE} questions, each with an explained answer. In the app you can practise one topic at a time.</p>
 ${Object.entries(SUBJECTS)

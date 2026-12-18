@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { EXAM_PAGES, examPageHtml, samplesFor } from './examPages.js'
 import { EXAMS, SUBJECTS } from './examPrep.js'
 import { EXAM_QUESTIONS } from './examQuestions.js'
+import { WAEC_THEORY } from './waecTheory.js'
 
 const SITE = 'https://example.test'
 
@@ -50,4 +51,12 @@ test('the timings on the pages match the mocks', () => {
   assert.ok(EXAM_PAGES.jamb.how.join(' ').includes(`${EXAMS.jamb.pace} seconds`))
   assert.ok(EXAM_PAGES.waec.how.join(' ').includes(`${EXAMS.waec.pace} seconds`))
   assert.ok(EXAM_PAGES.putme.how.join(' ').includes(`${EXAMS.putme.pace} seconds`))
+})
+
+test('only the WAEC page has theory, one question a subject with its model answer', () => {
+  const waec = examPageHtml('waec', SITE)
+  assert.equal(waec.match(/Show the model answer/g).length, Object.keys(WAEC_THEORY).length)
+  assert.ok(waec.includes(`${Object.values(WAEC_THEORY).flat().length} written questions`))
+  assert.ok(!waec.includes('objective questions only'))
+  for (const exam of ['jamb', 'putme']) assert.ok(!examPageHtml(exam, SITE).includes('Show the model answer'))
 })
